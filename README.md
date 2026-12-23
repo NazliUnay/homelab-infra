@@ -32,3 +32,17 @@ her yedeğin gerçekten geri yüklenebildiğini kanıtlamaktır.
 ## Durum
 
 Geliştirme aşamasında.
+<<<<<<< HEAD
+=======
+## Gelecek fikirler
+
+Bunlar planlanan kapsamın dışındadır, temel sürüm bittikten sonra değerlendirilecek.
+
+- **NetBox:** IP ve sunucu envanterini tek yerde tutmak
+- **HAProxy + Keepalived:** Giriş sunucusu düşünce trafiği yedeğine geçirmek
+- **Loki:** Bütün sunucuların log'larını Grafana'da toplamak
+- **WAL arşivleme (PITR):** Veritabanını belirli bir ana döndürmek
+- **step-ca:** Sertifikaları otomatik yenilemek
+- **WireGuard:** Yönetim ağına yalnızca VPN üzerinden girmek
+- **PowerDNS:** BIND9 ile karşılaştırmak
+>>>>>>> 0fbf26b (docs: update roadmap and add future ideas)
