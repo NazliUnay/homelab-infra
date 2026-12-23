@@ -1,0 +1,11 @@
+# Vagrant'in yerel durumu
+.vagrant/
+
+# Sirlar
+.env
+*.pem
+*.key
+.vault_pass
+
+# Loglar
+*.log
