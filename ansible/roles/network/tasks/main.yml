@@ -1,0 +1,16 @@
+---
+- name: Find Netplan files
+  ansible.builtin.find:
+    paths: /etc/netplan
+    patterns: "*.yaml"
+  register: network_netplan_files
+
+- name: Restrict Netplan files to root
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    owner: root
+    group: root
+    mode: "0600"
+  loop: "{{ network_netplan_files.files }}"
+  loop_control:
+    label: "{{ item.path }}"
