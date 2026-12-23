@@ -1,0 +1,31 @@
+---
+- name: Install Fail2ban
+  ansible.builtin.apt:
+    name:
+      - fail2ban
+      - python3-systemd
+    state: present
+
+- name: Configure SSH jail
+  ansible.builtin.copy:
+    dest: /etc/fail2ban/jail.local
+    content: |
+      [DEFAULT]
+      bantime = 10m
+      findtime = 10m
+      maxretry = 5
+      backend = systemd
+      ignoreip = 127.0.0.1/8 10.0.2.0/24
+
+      [sshd]
+      enabled = true
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart fail2ban
+
+- name: Enable Fail2ban
+  ansible.builtin.service:
+    name: fail2ban
+    state: started
+    enabled: true
