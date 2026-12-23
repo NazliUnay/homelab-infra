@@ -22,7 +22,7 @@ her yedeğin gerçekten geri yüklenebildiğini kanıtlamaktır.
 ## Yol haritası
 
 - [x] Vagrant ile sanal makineler ve ağ
-- [ ] Ansible ile güvenlik ayarları
+- [x] Ansible ile güvenlik ayarları
 - [ ] DNS ve HTTPS
 - [ ] CI ve v1.0
 - [ ] İzleme ve alarmlar
