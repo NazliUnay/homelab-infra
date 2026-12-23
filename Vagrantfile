@@ -1,7 +1,7 @@
 NODES = {
-  "edge-01" => { ip: "192.168.56.11", memory: 1024 },
-  "app-01"  => { ip: "192.168.56.12", memory: 1536 },
-  "mon-01"  => { ip: "192.168.56.13", memory: 1536 }
+  "edge-01" => { ip: "192.168.56.11", service_ip: "10.10.20.11", memory: 1024 },
+  "app-01"  => { ip: "192.168.56.12", service_ip: "10.10.20.12", memory: 1536 },
+  "mon-01"  => { ip: "192.168.56.13", service_ip: "10.10.20.13", memory: 1536 }
 }
 
 Vagrant.configure("2") do |config|
@@ -13,6 +13,9 @@ Vagrant.configure("2") do |config|
     config.vm.define name do |machine|
       machine.vm.hostname = name
       machine.vm.network "private_network", ip: node[:ip]
+      machine.vm.network "private_network",
+        ip: node[:service_ip],
+        virtualbox__intnet: "homelab-service"
 
       machine.vm.provider "virtualbox" do |vb|
         vb.name = "homelab-#{name}"
