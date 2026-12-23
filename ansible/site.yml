@@ -1,0 +1,6 @@
+---
+- name: Baseline for all servers
+  hosts: all
+  become: true
+  roles:
+    - ssh
