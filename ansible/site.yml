@@ -8,8 +8,9 @@
     - fail2ban
     - network
 
-- name: Internal DNS
+- name: Edge services
   hosts: edge
   become: true
   roles:
     - dns
+    - web

@@ -1,0 +1,59 @@
+---
+- name: Install Nginx
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+
+- name: Create web directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - /etc/nginx/tls
+    - /var/www/lab
+
+- name: Install TLS private key
+  ansible.builtin.copy:
+    src: server-key.vault
+    dest: /etc/nginx/tls/server.key
+    owner: root
+    group: root
+    mode: "0600"
+  diff: false
+  notify: Reload Nginx
+
+- name: Install certificate, site and page
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - { src: server.crt, dest: /etc/nginx/tls/server.crt }
+    - { src: lab.conf, dest: /etc/nginx/conf.d/lab.conf }
+    - { src: index.html, dest: /var/www/lab/index.html }
+  notify: Reload Nginx
+
+- name: Remove default site
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Reload Nginx
+
+- name: Check Nginx configuration
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Allow web traffic from management network
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+    src: 192.168.56.0/24
+  loop:
+    - "80"
+    - "443"
