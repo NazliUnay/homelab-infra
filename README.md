@@ -5,8 +5,8 @@
 Üç Linux sunucudan oluşan bir altyapıyı kodla kuran, izleyen ve yedekleyen
 kişisel bir sistem ve ağ yönetimi projesi.
 
-> **Durum:** v1.0. Ağ, güvenlik ayarları, DNS, HTTPS ve CI çalışıyor. İzleme ve
-> yedekleme henüz eklenmedi.
+> **Durum:** Ağ, güvenlik ayarları, DNS, HTTPS, CI ve izleme çalışıyor.
+> Yedekleme henüz eklenmedi.
 
 ## Neden?
 
@@ -18,11 +18,11 @@ her yedeğin gerçekten geri yüklenebildiğini kanıtlamaktır.
 
 ## Mimari
 
-| Sunucu  | Yönetim IP    | Servis IP   | Çalışan                    | Planlanan                                   |
-| ------- | ------------- | ----------- | -------------------------- | ------------------------------------------- |
-| edge-01 | 192.168.56.11 | 10.10.20.11 | BIND9, Nginx (TLS)         | -                                           |
-| app-01  | 192.168.56.12 | 10.10.20.12 | Temel güvenlik ayarları    | Docker, örnek uygulama, PostgreSQL          |
-| mon-01  | 192.168.56.13 | 10.10.20.13 | Temel güvenlik ayarları    | Prometheus, Grafana, geri yükleme testi     |
+| Sunucu  | Yönetim IP    | Servis IP   | Çalışan                           | Planlanan                          |
+| ------- | ------------- | ----------- | --------------------------------- | ---------------------------------- |
+| edge-01 | 192.168.56.11 | 10.10.20.11 | BIND9, Nginx (TLS)                | -                                  |
+| app-01  | 192.168.56.12 | 10.10.20.12 | Temel güvenlik ayarları           | Docker, örnek uygulama, PostgreSQL |
+| mon-01  | 192.168.56.13 | 10.10.20.13 | Prometheus, Alertmanager, Grafana | Geri yükleme testi                 |
 
 - **Yönetim ağı** (`192.168.56.0/24`): SSH ve Ansible bu ağdan bağlanır.
 - **Servis ağı** (`10.10.20.0/24`): Yalnızca sunucular arasındadır, ana
@@ -35,6 +35,10 @@ otoritesi üzerinden açılıyor:
 
 ![edge-01 üzerinden HTTPS ile sunulan örnek sayfa](docs/images/app-https.png)
 
+app-01 bilerek kapatıldığında izleme panosu ve alarm:
+
+![Grafana panosunda app-01 kapalı ve bir aktif alarm](docs/images/grafana-alarm.png)
+
 ## Neler yapılıyor?
 
 | Rol        | Görevi                                                                 |
@@ -44,7 +48,10 @@ otoritesi üzerinden açılıyor:
 | `fail2ban` | Üst üste hatalı giriş yapan adresi geçici olarak engeller              |
 | `network`  | Netplan dosyalarını yalnızca root'un okumasına izin verir              |
 | `dns`      | `lab.internal` adlarını çözer, dış sorguları TLS ile şifreleyip iletir |
-| `web`      | Örnek sayfayı HTTPS ve HSTS ile sunar                                  |
+| `web`      | Örnek sayfayı ve Grafana'yı HTTPS ve HSTS ile sunar                    |
+| `node_exporter` | Sunucu metriklerini yalnızca mon-01'e açar                        |
+| `docker`   | Docker ve Compose kurar                                                |
+| `monitoring` | Prometheus, Alertmanager ve Grafana'yı çalıştırır                    |
 
 ## Doğrulanan davranışlar
 
@@ -56,6 +63,7 @@ otoritesi üzerinden açılıyor:
 | Üst üste hatalı SSH girişi                        | Kaynak adres engellendi          |
 | edge-01'de açık TCP portları (nmap)               | Yalnızca 22, 53, 80, 443         |
 | HTTP isteği                                       | 301 ile HTTPS'e yönlendirildi    |
+| Kapatılan sunucu için alarm süresi                | En fazla 88 saniye               |
 | DNS bölge aktarımı (AXFR)                         | Reddedildi                       |
 | İmzası bozuk alan adı (dnssec-failed.org)         | DNSSEC denetimi reddetti         |
 
@@ -96,13 +104,19 @@ denetimini çalıştırır, `gitleaks` ile tüm commit geçmişinde sır arar.
 Depodaki özel anahtar şifrelidir. Sertifika otoritesinin anahtarı ve Vault
 parolası depoda bulunmaz.
 
+## Bilinen sınırlar
+
+- İzleme yalnızca mon-01'de çalışır. Bu sunucu çökerse alarm üretilemez.
+- Alarmlar panoda görünür, dışarıya bildirim gönderilmez.
+- Alarm süresi tek denemede ölçüldü.
+
 ## Yol haritası
 
 - [x] Vagrant ile sanal makineler ve ağ
 - [x] Ansible ile güvenlik ayarları
 - [x] DNS ve HTTPS
 - [x] CI ve v1.0
-- [ ] İzleme ve alarmlar
+- [x] İzleme ve alarmlar
 - [ ] Yedekleme ve otomatik geri yükleme testi
 - [ ] Arıza deneyleri
 
