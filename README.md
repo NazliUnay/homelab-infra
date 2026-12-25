@@ -1,10 +1,12 @@
 # homelab-infra
 
+[![CI](https://github.com/NazliUnay/homelab-infra/actions/workflows/ci.yml/badge.svg)](https://github.com/NazliUnay/homelab-infra/actions/workflows/ci.yml)
+
 Üç Linux sunucudan oluşan bir altyapıyı kodla kuran, izleyen ve yedekleyen
 kişisel bir sistem ve ağ yönetimi projesi.
 
-> **Durum:** Geliştirme aşamasında. Ağ, güvenlik ayarları, DNS ve HTTPS
-> çalışıyor. İzleme ve yedekleme henüz eklenmedi.
+> **Durum:** v1.0. Ağ, güvenlik ayarları, DNS, HTTPS ve CI çalışıyor. İzleme ve
+> yedekleme henüz eklenmedi.
 
 ## Neden?
 
@@ -48,6 +50,7 @@ otoritesi üzerinden açılıyor:
 
 | Test                                              | Sonuç                            |
 | ------------------------------------------------- | -------------------------------- |
+| Üç sunucunun silinip sıfırdan kurulması           | 11 dakika 35 saniye              |
 | Playbook'un tekrar çalıştırılması                 | Üç sunucuda da `changed=0`       |
 | Parolayla SSH girişi                              | Üç sunucuda da reddedildi        |
 | Üst üste hatalı SSH girişi                        | Kaynak adres engellendi          |
@@ -84,6 +87,12 @@ vagrant up
 ansible-playbook ansible/site.yml
 ```
 
+Sunucuları silip yeniden kurduysanız eski SSH kimliklerini `ssh-keygen -R <IP>`
+ile kaldırın.
+
+Her gönderimde GitHub Actions; `yamllint`, `ansible-lint` ve sözdizimi
+denetimini çalıştırır, `gitleaks` ile tüm commit geçmişinde sır arar.
+
 Depodaki özel anahtar şifrelidir. Sertifika otoritesinin anahtarı ve Vault
 parolası depoda bulunmaz.
 
@@ -92,7 +101,7 @@ parolası depoda bulunmaz.
 - [x] Vagrant ile sanal makineler ve ağ
 - [x] Ansible ile güvenlik ayarları
 - [x] DNS ve HTTPS
-- [ ] CI ve v1.0
+- [x] CI ve v1.0
 - [ ] İzleme ve alarmlar
 - [ ] Yedekleme ve otomatik geri yükleme testi
 - [ ] Arıza deneyleri
