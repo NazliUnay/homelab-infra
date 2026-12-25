@@ -1,0 +1,39 @@
+---
+- name: Install BIND9
+  ansible.builtin.apt:
+    name: bind9
+    state: present
+
+- name: Install zone file
+  ansible.builtin.copy:
+    src: db.lab.internal
+    dest: /etc/bind/db.lab.internal
+    owner: root
+    group: bind
+    mode: "0644"
+    validate: named-checkzone lab.internal %s
+  notify: Reload BIND9
+
+- name: Install BIND9 configuration
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/etc/bind/{{ item }}"
+    owner: root
+    group: bind
+    mode: "0644"
+    validate: named-checkconf %s
+  loop:
+    - named.conf.options
+    - named.conf.local
+  notify: Reload BIND9
+
+- name: Allow DNS from lab networks
+  community.general.ufw:
+    rule: allow
+    port: "53"
+    proto: "{{ item.0 }}"
+    src: "{{ item.1 }}"
+  loop: "{{ ['udp', 'tcp'] | product(['192.168.56.0/24', '10.10.20.0/24']) | list }}"
+
+- name: Configure encrypted upstream DNS
+  ansible.builtin.import_tasks: upstream.yml

@@ -7,3 +7,9 @@
     - firewall
     - fail2ban
     - network
+
+- name: Internal DNS
+  hosts: edge
+  become: true
+  roles:
+    - dns
