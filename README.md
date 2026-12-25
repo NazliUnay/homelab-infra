@@ -3,6 +3,9 @@
 Üç Linux sunucudan oluşan bir altyapıyı kodla kuran, izleyen ve yedekleyen
 kişisel bir sistem ve ağ yönetimi projesi.
 
+> **Durum:** Geliştirme aşamasında. Ağ, güvenlik ayarları, DNS ve HTTPS
+> çalışıyor. İzleme ve yedekleme henüz eklenmedi.
+
 ## Neden?
 
 Elle kurulan sunucular zamanla birbirinden farklılaşır ve bozulduğunda aynı
@@ -11,32 +14,93 @@ Elle kurulan sunucular zamanla birbirinden farklılaşır ve bozulduğunda aynı
 Bu projenin hedefi, altyapıyı tek depodan yeniden kurulabilir hale getirmek ve
 her yedeğin gerçekten geri yüklenebildiğini kanıtlamaktır.
 
-## Planlanan mimari
+## Mimari
 
-| Sunucu  | IP            | Görev                                 |
-| ------- | ------------- | ------------------------------------- |
-| edge-01 | 192.168.56.11 | Nginx (TLS), BIND9                    |
-| app-01  | 192.168.56.12 | Docker, örnek uygulama, PostgreSQL    |
-| mon-01  | 192.168.56.13 | Prometheus, Grafana, geri yükleme testi |
+| Sunucu  | Yönetim IP    | Servis IP   | Çalışan                    | Planlanan                                   |
+| ------- | ------------- | ----------- | -------------------------- | ------------------------------------------- |
+| edge-01 | 192.168.56.11 | 10.10.20.11 | BIND9, Nginx (TLS)         | -                                           |
+| app-01  | 192.168.56.12 | 10.10.20.12 | Temel güvenlik ayarları    | Docker, örnek uygulama, PostgreSQL          |
+| mon-01  | 192.168.56.13 | 10.10.20.13 | Temel güvenlik ayarları    | Prometheus, Grafana, geri yükleme testi     |
+
+- **Yönetim ağı** (`192.168.56.0/24`): SSH ve Ansible bu ağdan bağlanır.
+- **Servis ağı** (`10.10.20.0/24`): Yalnızca sunucular arasındadır, ana
+  bilgisayardan erişilemez.
+
+## Çalışan hali
+
+`https://app.lab.internal` adresi, projenin kendi DNS sunucusu ve sertifika
+otoritesi üzerinden açılıyor:
+
+![edge-01 üzerinden HTTPS ile sunulan örnek sayfa](docs/images/app-https.png)
+
+## Neler yapılıyor?
+
+| Rol        | Görevi                                                                 |
+| ---------- | ---------------------------------------------------------------------- |
+| `ssh`      | Parolayla ve root olarak girişi kapatır                                |
+| `firewall` | Gelen trafiği varsayılan olarak engeller, SSH'ı yönetim ağlarına açar  |
+| `fail2ban` | Üst üste hatalı giriş yapan adresi geçici olarak engeller              |
+| `network`  | Netplan dosyalarını yalnızca root'un okumasına izin verir              |
+| `dns`      | `lab.internal` adlarını çözer, dış sorguları TLS ile şifreleyip iletir |
+| `web`      | Örnek sayfayı HTTPS ve HSTS ile sunar                                  |
+
+## Doğrulanan davranışlar
+
+| Test                                              | Sonuç                            |
+| ------------------------------------------------- | -------------------------------- |
+| Playbook'un tekrar çalıştırılması                 | Üç sunucuda da `changed=0`       |
+| Parolayla SSH girişi                              | Üç sunucuda da reddedildi        |
+| Üst üste hatalı SSH girişi                        | Kaynak adres engellendi          |
+| edge-01'de açık TCP portları (nmap)               | Yalnızca 22, 53, 80, 443         |
+| HTTP isteği                                       | 301 ile HTTPS'e yönlendirildi    |
+| DNS bölge aktarımı (AXFR)                         | Reddedildi                       |
+| İmzası bozuk alan adı (dnssec-failed.org)         | DNSSEC denetimi reddetti         |
+
+## Karşılaşılan bir sorun
+
+BIND9 dış alan adlarını `SERVFAIL` ile reddediyordu. DNSSEC doğrulaması atlanınca
+sorgu çalışıyordu, ancak doğrulamayı kapatmak yerine neden araştırıldı.
+
+DNS sunucusu bulunmayan `192.0.2.1` adresine yapılan sorguya yanıt gelmesi, 53
+numaralı port trafiğine yolda müdahale edildiğini gösterdi. Dış sorgular
+systemd-resolved üzerinden TLS ile gönderilerek sorun çözüldü, DNSSEC doğrulaması
+açık kaldı.
+
+## Kurulum
+
+Gerekenler: VirtualBox, Vagrant ve Ansible (Windows'ta WSL2 içinde).
+
+1. Ansible için `~/.ssh/homelab` SSH anahtar çiftini oluşturun. Açık anahtar,
+   Vagrant'ın çalıştığı sistemde de `~/.ssh/homelab.pub` olarak bulunmalıdır.
+2. Kendi sertifika otoritenizle `app.lab.internal` için bir sertifika üretin.
+   Sertifikayı `ansible/roles/web/files/server.crt`, Ansible Vault ile
+   şifrelenmiş özel anahtarı `ansible/roles/web/files/server-key.vault` olarak
+   kaydedin.
+3. Vault parolasını `~/.homelab_vault_pass` dosyasına yazın.
+4. Sunucuları açıp yapılandırın:
+
+```bash
+vagrant up
+ansible-playbook ansible/site.yml
+```
+
+Depodaki özel anahtar şifrelidir. Sertifika otoritesinin anahtarı ve Vault
+parolası depoda bulunmaz.
 
 ## Yol haritası
 
 - [x] Vagrant ile sanal makineler ve ağ
 - [x] Ansible ile güvenlik ayarları
-- [ ] DNS ve HTTPS
+- [x] DNS ve HTTPS
 - [ ] CI ve v1.0
 - [ ] İzleme ve alarmlar
 - [ ] Yedekleme ve otomatik geri yükleme testi
 - [ ] Arıza deneyleri
 
-## Durum
-
-Geliştirme aşamasında.
-<<<<<<< HEAD
-=======
 ## Gelecek fikirler
 
-Bunlar planlanan kapsamın dışındadır, temel sürüm bittikten sonra değerlendirilecek.
+Bunlar planlanan kapsamın dışındadır, temel sürüm bittikten sonra
+değerlendirilecek.
 
 - **NetBox:** IP ve sunucu envanterini tek yerde tutmak
 - **HAProxy + Keepalived:** Giriş sunucusu düşünce trafiği yedeğine geçirmek
@@ -45,4 +109,3 @@ Bunlar planlanan kapsamın dışındadır, temel sürüm bittikten sonra değerl
 - **step-ca:** Sertifikaları otomatik yenilemek
 - **WireGuard:** Yönetim ağına yalnızca VPN üzerinden girmek
 - **PowerDNS:** BIND9 ile karşılaştırmak
->>>>>>> 0fbf26b (docs: update roadmap and add future ideas)
