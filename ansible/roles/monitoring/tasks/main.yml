@@ -1,0 +1,70 @@
+---
+- name: Create monitoring directories
+  ansible.builtin.file:
+    path: "/opt/monitoring/{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - prometheus
+    - alertmanager
+    - grafana/datasources
+    - grafana/dashboards
+    - secrets
+
+- name: Install Grafana admin password
+  ansible.builtin.copy:
+    content: >-
+      {{ lookup('ansible.builtin.password', '~/.homelab_grafana_pass',
+      length=24, chars=['ascii_letters', 'digits']) }}
+    dest: /opt/monitoring/secrets/grafana-admin-password
+    owner: "472"
+    group: root
+    mode: "0400"
+  no_log: true
+  notify: Restart monitoring stack
+
+- name: Install Prometheus configuration
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: /opt/monitoring/prometheus/prometheus.yml
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart monitoring stack
+
+- name: Install rules, dashboards and datasources
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/opt/monitoring/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - prometheus/alerts.yml
+    - alertmanager/alertmanager.yml
+    - grafana/datasources/datasources.yml
+    - grafana/dashboards/provider.yml
+    - grafana/dashboards/servers.json
+  notify: Restart monitoring stack
+
+- name: Install Compose file
+  ansible.builtin.copy:
+    src: compose.yml
+    dest: /opt/monitoring/compose.yml
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Allow Grafana from the reverse proxy only
+  community.general.ufw:
+    rule: allow
+    port: "3000"
+    proto: tcp
+    src: "{{ hostvars['edge-01'].service_ip }}"
+
+- name: Start monitoring stack
+  community.docker.docker_compose_v2:
+    project_src: /opt/monitoring
+    state: present

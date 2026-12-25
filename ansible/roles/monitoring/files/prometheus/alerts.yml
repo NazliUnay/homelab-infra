@@ -1,0 +1,34 @@
+---
+groups:
+  - name: servers
+    rules:
+      - alert: ServerDown
+        expr: up{job="node"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.instance }} yanıt vermiyor"
+          description: "Bir dakikadır metrik alınamıyor."
+
+      - alert: DiskAlmostFull
+        expr: >-
+          100 * node_filesystem_avail_bytes{mountpoint="/"}
+          / node_filesystem_size_bytes{mountpoint="/"} < 15
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} diski dolmak üzere"
+          description: "Kök diskte kalan boş alan yüzde {{ $value | printf \"%.0f\" }}."
+
+      - alert: MemoryLow
+        expr: >-
+          100 * node_memory_MemAvailable_bytes
+          / node_memory_MemTotal_bytes < 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} belleği azaldı"
+          description: "Kullanılabilir bellek yüzde {{ $value | printf \"%.0f\" }}."

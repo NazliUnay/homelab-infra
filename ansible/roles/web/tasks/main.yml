@@ -35,6 +35,7 @@
   loop:
     - { src: server.crt, dest: /etc/nginx/tls/server.crt }
     - { src: lab.conf, dest: /etc/nginx/conf.d/lab.conf }
+    - { src: grafana.conf, dest: /etc/nginx/conf.d/grafana.conf }
     - { src: index.html, dest: /var/www/lab/index.html }
   notify: Reload Nginx
 
