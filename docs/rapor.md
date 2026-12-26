@@ -72,6 +72,7 @@ Yedekler app-01 üzerinde alınır ve mon-01’e kopyalanır. Böylece tek bir s
 | Yapılandırma | Ansible, Ansible Vault | Sunuculara ajan kurulmaz, gizli değerler şifrelenir |
 | Ağ ve DNS | Netplan, BIND9 | Statik adresleme ve iç alan adı yönetimi sağlar |
 | Web erişimi | Nginx, yerel CA | TLS tek noktada sonlanır |
+| Belirli bir ana dönüş | WAL arşivi, pg\_basebackup | Yedekten sonra girilen veriler de kurtarılır |
 | Yedeklilik | Keepalived (VRRP) | Arızalı sunucunun adresini diğeri kendiliğinden devralır |
 | Güvenlik | OpenSSH, UFW, Fail2ban | Yalnızca anahtarla giriş ve en az açık port ilkesi uygulanır |
 | İzleme | Prometheus, Grafana, Alertmanager | Metrik, görselleştirme ve alarm birlikte çalışır |
@@ -136,14 +137,11 @@ v2.0 dokuz iş paketinden oluşur, v3.0 ile iki paket daha eklenir. İlk dört p
 | İP8 Yayın ve tanıtım | Temiz kurulum denemesi, lisans, v2.0 sürümü ve proje README’si | Temiz kurulum testi geçer, v2.0 etiketi yayımlanır | Tamamlandı |
 | İP9 Raporlama | Proje günlüğü, test sonuçları, ekran görüntüleri | Rapor proje bitiminde eksiksizdir | Tamamlandı |
 | İP10 Yedekli giriş sunucusu | İkinci edge sunucusu, Keepalived, geçiş deneyi | İkinci sunucu ortak IP’yi devralır, kesinti süresi ölçülür | Tamamlandı |
+| İP11 Belirli bir ana dönüş | WAL arşivi, tam kopya, geri dönüş betiği, kurtarma deneyi | Veritabanı seçilen bir ana döndürülür, veri kaybı ölçülür | Tamamlandı |
 
-### Sonraki sürüm: v3.0
+### Sürümler
 
-v3.0’ın ilk paketi İP10 tamamlandı. Aşağıdaki paket planlanmıştır, henüz başlanmamıştır.
-
-| İş paketi | Kapatacağı eksik | Tamamlanma ölçütü |
-| --- | --- | --- |
-| İP11 Belirli bir ana dönüş (WAL arşivleme) | Günlük yedekte en kötü durumda 24 saatlik veri kaybolur | Veritabanı seçilen bir ana döndürülür, veri kaybı ölçülür |
+v1.0 ilk dört paketi, v2.0 dokuz paketi kapsar. İP10 ve İP11 v3.0’a aittir. Yeni paketler tabloya satır eklenerek işlenir.
 
 ## 7. Test ve Başarı Ölçütleri
 
@@ -187,6 +185,19 @@ Sanal IP’yi tutan sunucu aniden kapandığında hizmet ortalama 3 saniye kesil
 Nginx durduğunda HTTPS kesintisi daha uzundur, çünkü denetim iki saniyede bir çalışır ve arızayı üst üste iki başarısız sonuçtan sonra kabul eder. DNS bu sırada cevap vermeye devam eder, yalnızca adres taşınırken kesilir.
 
 Kesinti, iki başarılı cevap arasındaki en uzun süredir. Sorgular 0,2 saniyede bir gönderilir, ölçüm bu hassasiyettedir.
+
+### Silinen verinin kurtarılması
+
+Bir tablo bilerek silindi, silme anı WAL’dan bulundu ve tablo canlı veritabanına geri taşındı. Üç denemenin hepsinde 10.000 satırın tamamı kurtarıldı.
+
+| Ölçüm | Ortalama (aralık), saniye |
+| --- | --- |
+| Veritabanı sunucusu o an yok olsaydı kaybedilecek veri | 56 (46-73) |
+| Silme kaydının izleme sunucusuna ulaşması | 45 (34-66) |
+| Geçmişteki ana dönüş | 18 (15-21) |
+| Silmeden tablonun canlıya dönmesine kadar toplam | 64 (51-88) |
+
+Günlük yedekle bu kayıp 24 saate kadar çıkabilirdi. Toplam süre, silmenin hemen fark edildiği durumu gösterir, çünkü kurtarmayı betik başlatır. Gerçekte buna fark etme süresi eklenir.
 
 ## 8. Maliyet ve Uygulanabilirlik
 
@@ -310,6 +321,16 @@ Her iş paketinde yapılan iş, karşılaşılan sorun ve kanıt olan commit num
 **Sınır:** İki edge birbirini göremez ama ikisi de çalışırsa adresi ikisi birden alabilir (split-brain). Bu durum denenmedi. Yedeklilik tek arızaya karşı korur: test sırasında iki edge birden kapatıldığında hizmet tamamen kesildi. Gerçek bir ortamda iki sunucu ayrı fiziksel makinelerde olmalıdır.
 
 **Kanıt:** DNS şablonu: 15e36b7. edge-02: bbaa9e9. Keepalived: a8b04d7. Ölçümler: docs/experiments/failover.csv
+
+### İP11 Belirli bir ana dönüş
+
+**Yapılanlar:** app-01 her WAL dosyasını arşivliyor ve günde bir tam kopya alıyor. mon-01 arşivi dakikada bir çekiyor. Geri dönüş betiği veritabanını seçilen andaki haliyle canlının yanında açıyor. İlk denemede 50.500 satırlık sipariş tablosu silindi, günlük yedekte bulunmayan 500 yeni siparişle birlikte 5,2 saniyede geri geldi ve canlıya taşındı. Deney ayrı bir tabloyla üç kez otomatik tekrarlandı.
+
+**Sorun ve çözüm:** Mevcut pg\_dump yedeğinin üzerine WAL oynatılamaz, çünkü WAL veritabanı dosyalarındaki değişiklikleri anlatır. Bu nedenle pg\_basebackup ile ayrı bir tam kopya eklendi. Veri değişmediğinde WAL üretilmediği için sakin bir arşiv bozuk olandan ayırt edilemiyordu. 30 saniyede bir yazılan küçük bir işaret ve gecikme alarmı eklendi. İlk denemede silme saati not edilmemişti. Saat WAL’dan bulundu ve bu yöntem pg-find-drops betiğine dönüştürüldü.
+
+**Sınır:** Geri dönüş süresi, son tam kopyadan sonra biriken WAL ile uzar. pg-find-drops silinen dosyaların yolunu gösterir, tablo adını göstermez. Gecikme alarmı bilerek tetiklenerek denenmedi.
+
+**Kanıt:** Arşivleme: f6fa21a. Geri dönüş: aa3e6ff. Ölçümler: docs/experiments/recovery.csv
 
 ## 12. Kaynaklar
 

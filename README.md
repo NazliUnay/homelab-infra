@@ -7,7 +7,7 @@ kişisel bir sistem ve ağ yönetimi projesi.
 
 > **Durum:** Planlanan kapsam tamamlandı. Ağ, güvenlik ayarları, DNS, HTTPS, CI,
 > izleme, yedekleme, otomatik geri yükleme testi ve arıza deneyleri çalışıyor.
-> v3.0 kapsamında yedekli giriş sunucusu eklendi.
+> v3.0 kapsamında yedekli giriş sunucusu ve belirli bir ana dönüş eklendi.
 
 ![Grafana panosu: üç sunucu açık, son yedek geri yüklenebiliyor, aktif alarm yok](docs/images/grafana-healthy.png)
 
@@ -27,7 +27,7 @@ her yedeğin gerçekten geri yüklenebildiğini kanıtlamaktır.
 | ------- | ------------- | ----------- | ----------------------------------------------------- |
 | edge-01 | 192.168.56.11 | 10.10.20.11 | BIND9, Nginx (TLS), Keepalived                        |
 | edge-02 | 192.168.56.14 | 10.10.20.14 | edge-01'in ikizi                                      |
-| app-01  | 192.168.56.12 | 10.10.20.12 | PostgreSQL, günlük yedek                              |
+| app-01  | 192.168.56.12 | 10.10.20.12 | PostgreSQL, günlük yedek, WAL arşivi                  |
 | mon-01  | 192.168.56.13 | 10.10.20.13 | Prometheus, Alertmanager, Grafana, geri yükleme testi |
 
 - **Sanal IP** (`192.168.56.10`): DNS ve web istekleri bu adrese gelir. Adresi iki
@@ -68,6 +68,8 @@ Yedek dosyasında tek bir bayt bilerek bozulduğunda geri yükleme testi:
 | `postgresql` | PostgreSQL ve örnek veriyi kurar                                     |
 | `backup`   | Günlük yedek alır, satır sayılarını ve özetini kaydeder                |
 | `restore_test` | Yedeği her gün boş veritabanına yükleyip doğrular                  |
+| `wal_archive` | Veritabanındaki her değişikliği arşivler, günlük tam kopya alır      |
+| `pitr`     | Arşivi dakikada bir çeker, veritabanını seçilen ana döndürür           |
 
 ## Doğrulanan davranışlar
 
@@ -83,6 +85,7 @@ Yedek dosyasında tek bir bayt bilerek bozulduğunda geri yükleme testi:
 | Kapatılan sunucu için alarm süresi                | Ortalama 89 saniye (3 deneme)    |
 | Sonradan değiştirilen test kaydı                  | İmza doğrulaması reddetti        |
 | 51.000 satırlık yedeğin geri yüklenmesi           | 0,85 saniye, satırlar eşleşti    |
+| Bilerek silinen tablonun kurtarılması             | 10.000 satırın hepsi (3 deneme)  |
 | Tek baytı bozulmuş yedek                          | Test reddetti, alarm çaldı       |
 | DNS bölge aktarımı (AXFR)                         | Reddedildi                       |
 | İmzası bozuk alan adı (dnssec-failed.org)         | DNSSEC denetimi reddetti         |
@@ -108,6 +111,32 @@ Bu yaklaşım yeni değildir; örneğin
 [SafeGrd](https://www.postgresql.org/about/news/safegrd-postgresql-backups-that-are-restored-and-checked-on-a-schedule-3414/)
 aynı işi ürün olarak sunar. Bu proje, yöntemi bütün altyapısıyla birlikte
 açık ve yeniden kurulabilir biçimde uygular ve ölçer.
+
+## Silinen veri nasıl geri geliyor?
+
+Günlük yedek tek başına yetmez: yedekten sonra girilen veriler kaybolur. PostgreSQL
+her değişikliği WAL adlı bir günlüğe yazar. Bu günlük arşivlenir ve bir tam kopyanın
+üzerine istenen ana kadar yeniden oynatılır.
+
+```bash
+sudo pg-find-drops "2 hours ago"                    # Silme ne zaman oldu?
+sudo pg-pitr-restore "2026-12-26 16:01:40+00"       # O andan öncesine dön
+sudo pg-pitr-restore --stop                         # Kurtarma kopyasını kaldır
+```
+
+Kurtarılan veritabanı mon-01'de, canlının yanında açılır. Canlıya yalnızca kaybolan
+tablo taşınır, silmeden sonra girilen diğer veriler korunur.
+
+`scripts/recovery-experiment.sh` bir tabloyu bilerek siler, saatini WAL'dan bulur ve
+tabloyu canlıya geri taşır. Üç denemenin hepsinde 10.000 satırın tamamı kurtarıldı.
+
+| Ölçüm                                               | Ortalama (aralık) |
+| --------------------------------------------------- | ----------------- |
+| app-01 o an yok olsaydı kaybedilecek veri           | 56 sn (46-73)     |
+| Geçmişteki ana dönüş                                | 18 sn (15-21)     |
+| Silmeden tablonun canlıya dönmesine kadar toplam    | 64 sn (51-88)     |
+
+Ham veriler: [recovery.csv](docs/experiments/recovery.csv)
 
 ## Arıza deneyleri
 
@@ -191,6 +220,7 @@ parolası depoda bulunmaz.
 - İzleme yalnızca mon-01'de çalışır. Bu sunucu çökerse alarm üretilemez.
 - Alarmlar panoda görünür, dışarıya bildirim gönderilmez.
 - Geri yükleme süresi 51.000 satırlık küçük bir örnek veriyle ölçüldü.
+- Belirli bir ana dönüş süresi, son tam kopyadan sonra biriken WAL miktarıyla uzar.
 - İmza, kaydın sonradan değiştirilmediğini gösterir. Ele geçirilmiş bir
   mon-01'in baştan yanlış kayıt üretmesini engellemez.
 
@@ -204,7 +234,7 @@ parolası depoda bulunmaz.
 - [x] Yedekleme ve otomatik geri yükleme testi
 - [x] Arıza deneyleri ve v2.0
 - [x] v3.0: Yedekli giriş sunucusu (Keepalived)
-- [ ] v3.0: Veritabanını belirli bir ana döndürmek (WAL arşivleme)
+- [x] v3.0: Veritabanını belirli bir ana döndürmek (WAL arşivleme)
 
 ## Gelecek fikirler
 
