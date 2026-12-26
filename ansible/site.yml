@@ -33,3 +33,4 @@
     - docker
     - monitoring
     - restore_test
+    - pitr

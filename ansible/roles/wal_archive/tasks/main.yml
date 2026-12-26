@@ -31,6 +31,12 @@
     - src: pg-base-backup.timer
       dest: /etc/systemd/system/pg-base-backup.timer
       mode: "0644"
+    - src: pg-wal-heartbeat.service
+      dest: /etc/systemd/system/pg-wal-heartbeat.service
+      mode: "0644"
+    - src: pg-wal-heartbeat.timer
+      dest: /etc/systemd/system/pg-wal-heartbeat.timer
+      mode: "0644"
   notify: Reload systemd
 
 - name: Enable WAL archiving
@@ -59,8 +65,11 @@
     daemon_reload: true
   when: wal_archive_base_backups.matched == 0
 
-- name: Enable base backup timer
+- name: Enable timers
   ansible.builtin.systemd_service:
-    name: pg-base-backup.timer
+    name: "{{ item }}"
     state: started
     enabled: true
+  loop:
+    - pg-base-backup.timer
+    - pg-wal-heartbeat.timer

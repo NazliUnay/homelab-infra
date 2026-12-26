@@ -1,0 +1,9 @@
+[Unit]
+Description=Write a small marker to the PostgreSQL WAL
+Requisite=postgresql.service
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=postgres
+ExecStart=/usr/bin/psql -qAtX -v ON_ERROR_STOP=1 -c "SELECT pg_logical_emit_message(true, 'homelab', 'heartbeat')" -o /dev/null

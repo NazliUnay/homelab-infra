@@ -51,3 +51,12 @@ groups:
         annotations:
           summary: "Denenen son yedek 36 saatten eski"
           description: "Yedekleme veya geri yükleme testi çalışmıyor olabilir."
+
+      - alert: WalArchiveLagging
+        expr: time() - homelab_wal_newest_timestamp_seconds > 300
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "WAL arşivi gecikiyor"
+          description: "Şu an bir arıza olursa beş dakikadan fazla veri kaybedilebilir."

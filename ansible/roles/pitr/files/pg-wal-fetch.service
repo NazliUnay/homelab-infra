@@ -1,0 +1,8 @@
+[Unit]
+Description=Fetch PostgreSQL WAL files and base backups from app-01
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pg-wal-fetch
