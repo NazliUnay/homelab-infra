@@ -11,10 +11,12 @@
 
 - name: Edge services
   hosts: edge
+  serial: 1
   become: true
   roles:
     - dns
     - web
+    - keepalived
 
 - name: Database
   hosts: app

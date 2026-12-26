@@ -1,19 +1,25 @@
 $TTL 1h
 @           IN SOA   edge-01.lab.internal. admin.lab.internal. (
-                     2026122501 ; serial
+                     2026122601 ; serial
                      1h         ; refresh
                      15m        ; retry
                      1w         ; expire
                      1h )       ; negative ttl
 @           IN NS    edge-01.lab.internal.
+@           IN NS    edge-02.lab.internal.
+
+; Virtual IP, held by whichever edge server is active
+edge        IN A     192.168.56.10
 
 edge-01     IN A     192.168.56.11
+edge-02     IN A     192.168.56.14
 app-01      IN A     192.168.56.12
 mon-01      IN A     192.168.56.13
 
 edge-01.svc IN A     10.10.20.11
+edge-02.svc IN A     10.10.20.14
 app-01.svc  IN A     10.10.20.12
 mon-01.svc  IN A     10.10.20.13
 
-app         IN CNAME edge-01
-grafana     IN CNAME edge-01
+app         IN CNAME edge
+grafana     IN CNAME edge

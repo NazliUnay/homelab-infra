@@ -1,0 +1,53 @@
+---
+- name: Install Keepalived and check tools
+  ansible.builtin.apt:
+    name:
+      - keepalived
+      - bind9-dnsutils
+      - curl
+    state: present
+
+- name: Create unprivileged user for the health check
+  ansible.builtin.user:
+    name: keepalived_script
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+
+- name: Install health check
+  ansible.builtin.copy:
+    src: check-edge.sh
+    dest: /usr/local/bin/check-edge.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Allow VRRP from the other edge servers
+  community.general.ufw:
+    rule: allow
+    proto: vrrp
+    src: "{{ hostvars[item].ansible_host }}"
+  loop: "{{ groups['edge'] | difference([inventory_hostname]) }}"
+
+- name: Install Keepalived configuration
+  ansible.builtin.template:
+    src: keepalived.conf.j2
+    dest: /etc/keepalived/keepalived.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: keepalived --config-test --use-file=%s
+  vars:
+    keepalived_interface: >-
+      {{ ansible_facts.interfaces | map('replace', '-', '_')
+      | map('extract', ansible_facts)
+      | selectattr('ipv4.address', 'defined')
+      | selectattr('ipv4.address', 'equalto', ansible_host)
+      | map(attribute='device') | first }}
+  notify: Reload Keepalived
+
+- name: Start Keepalived
+  ansible.builtin.service:
+    name: keepalived
+    state: started
+    enabled: true
