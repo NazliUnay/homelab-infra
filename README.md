@@ -5,8 +5,8 @@
 Üç Linux sunucudan oluşan bir altyapıyı kodla kuran, izleyen ve yedekleyen
 kişisel bir sistem ve ağ yönetimi projesi.
 
-> **Durum:** Ağ, güvenlik ayarları, DNS, HTTPS, CI, izleme, yedekleme ve otomatik
-> geri yükleme testi çalışıyor. Arıza deneyleri sürüyor.
+> **Durum:** Planlanan kapsam tamamlandı. Ağ, güvenlik ayarları, DNS, HTTPS, CI,
+> izleme, yedekleme, otomatik geri yükleme testi ve arıza deneyleri çalışıyor.
 
 ## Neden?
 
@@ -70,7 +70,8 @@ Yedek dosyasında tek bir bayt bilerek bozulduğunda geri yükleme testi:
 | Üst üste hatalı SSH girişi                        | Kaynak adres engellendi          |
 | edge-01'de açık TCP portları (nmap)               | Yalnızca 22, 53, 80, 443         |
 | HTTP isteği                                       | 301 ile HTTPS'e yönlendirildi    |
-| Kapatılan sunucu için alarm süresi                | En fazla 88 saniye               |
+| Kapatılan sunucu için alarm süresi                | Ortalama 89 saniye (3 deneme)    |
+| Sonradan değiştirilen test kaydı                  | İmza doğrulaması reddetti        |
 | 51.000 satırlık yedeğin geri yüklenmesi           | 0,85 saniye, satırlar eşleşti    |
 | Tek baytı bozulmuş yedek                          | Test reddetti, alarm çaldı       |
 | DNS bölge aktarımı (AXFR)                         | Reddedildi                       |
@@ -86,6 +87,33 @@ Yedek dosyasında tek bir bayt bilerek bozulduğunda geri yükleme testi:
    yüklenir.
 4. Satır sayıları karşılaştırılır. Sonuç, süre ve yedeğin yaşı Grafana'da
    görünür. Test başarısızsa veya yedek 36 saatten eskiyse alarm çalar.
+5. Sonuç mon-01'deki anahtarla imzalanır. Kayıt, yedek dosyası veya anahtar
+   değişirse doğrulama reddeder:
+
+```bash
+bash scripts/verify-evidence.sh
+```
+
+Bu yaklaşım yeni değildir; örneğin
+[SafeGrd](https://www.postgresql.org/about/news/safegrd-postgresql-backups-that-are-restored-and-checked-on-a-schedule-3414/)
+aynı işi ürün olarak sunar. Bu proje, yöntemi bütün altyapısıyla birlikte
+açık ve yeniden kurulabilir biçimde uygular ve ölçer.
+
+## Arıza deneyleri
+
+`scripts/failure-experiments.sh` üç arızayı bilerek çıkarır ve süreleri ölçer.
+Her deney üç kez tekrarlandı, süreler saniyedir.
+
+| Arıza                      | Fark etme (aralık) | Toparlanma (aralık) |
+| -------------------------- | ------------------ | ------------------- |
+| app-01'in aniden kapanması | 89 (87-91)         | 56 (48-60)          |
+| app-01 diskinin dolması    | 134 (133-135)      | 15 (15-15)          |
+| Yedeğin bozulması          | 14 (13-15)         | 20 (19-21)          |
+
+Toparlanma, onarımın başladığı andan ölçülür ve onarımı betik başlatır. Bozuk
+yedekte geri yükleme testi elle hemen başlatıldı; günlük çalışmada bozulma bir
+sonraki günlük testte fark edilir. Ham veriler:
+[results.csv](docs/experiments/results.csv)
 
 ## Karşılaşılan bir sorun
 
@@ -128,7 +156,9 @@ parolası depoda bulunmaz.
 
 - İzleme yalnızca mon-01'de çalışır. Bu sunucu çökerse alarm üretilemez.
 - Alarmlar panoda görünür, dışarıya bildirim gönderilmez.
-- Alarm süresi tek denemede ölçüldü.
+- Geri yükleme süresi 51.000 satırlık küçük bir örnek veriyle ölçüldü.
+- İmza, kaydın sonradan değiştirilmediğini gösterir. Ele geçirilmiş bir
+  mon-01'in baştan yanlış kayıt üretmesini engellemez.
 
 ## Yol haritası
 
@@ -138,7 +168,7 @@ parolası depoda bulunmaz.
 - [x] CI ve v1.0
 - [x] İzleme ve alarmlar
 - [x] Yedekleme ve otomatik geri yükleme testi
-- [ ] Arıza deneyleri
+- [x] Arıza deneyleri
 
 ## Gelecek fikirler
 
@@ -152,3 +182,5 @@ değerlendirilecek.
 - **step-ca:** Sertifikaları otomatik yenilemek
 - **WireGuard:** Yönetim ağına yalnızca VPN üzerinden girmek
 - **PowerDNS:** BIND9 ile karşılaştırmak
+- **Anomali tespiti:** Öğrenen bir modeli sabit eşikli alarmlarla karşılaştırmak
+- **Blokzincir kaydı:** İmzalı kanıtı zincir kaydıyla karşılaştırmak
