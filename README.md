@@ -5,8 +5,8 @@
 Üç Linux sunucudan oluşan bir altyapıyı kodla kuran, izleyen ve yedekleyen
 kişisel bir sistem ve ağ yönetimi projesi.
 
-> **Durum:** Ağ, güvenlik ayarları, DNS, HTTPS, CI ve izleme çalışıyor.
-> Yedekleme henüz eklenmedi.
+> **Durum:** Ağ, güvenlik ayarları, DNS, HTTPS, CI, izleme, yedekleme ve otomatik
+> geri yükleme testi çalışıyor. Arıza deneyleri sürüyor.
 
 ## Neden?
 
@@ -18,11 +18,11 @@ her yedeğin gerçekten geri yüklenebildiğini kanıtlamaktır.
 
 ## Mimari
 
-| Sunucu  | Yönetim IP    | Servis IP   | Çalışan                           | Planlanan                          |
-| ------- | ------------- | ----------- | --------------------------------- | ---------------------------------- |
-| edge-01 | 192.168.56.11 | 10.10.20.11 | BIND9, Nginx (TLS)                | -                                  |
-| app-01  | 192.168.56.12 | 10.10.20.12 | Temel güvenlik ayarları           | Docker, örnek uygulama, PostgreSQL |
-| mon-01  | 192.168.56.13 | 10.10.20.13 | Prometheus, Alertmanager, Grafana | Geri yükleme testi                 |
+| Sunucu  | Yönetim IP    | Servis IP   | Görev                                                 |
+| ------- | ------------- | ----------- | ----------------------------------------------------- |
+| edge-01 | 192.168.56.11 | 10.10.20.11 | BIND9, Nginx (TLS)                                    |
+| app-01  | 192.168.56.12 | 10.10.20.12 | PostgreSQL, günlük yedek                              |
+| mon-01  | 192.168.56.13 | 10.10.20.13 | Prometheus, Alertmanager, Grafana, geri yükleme testi |
 
 - **Yönetim ağı** (`192.168.56.0/24`): SSH ve Ansible bu ağdan bağlanır.
 - **Servis ağı** (`10.10.20.0/24`): Yalnızca sunucular arasındadır, ana
@@ -39,6 +39,10 @@ app-01 bilerek kapatıldığında izleme panosu ve alarm:
 
 ![Grafana panosunda app-01 kapalı ve bir aktif alarm](docs/images/grafana-alarm.png)
 
+Yedek dosyasında tek bir bayt bilerek bozulduğunda geri yükleme testi:
+
+![Grafana panosunda son yedeğin geri yüklenemediği görülüyor](docs/images/grafana-restore-failed.png)
+
 ## Neler yapılıyor?
 
 | Rol        | Görevi                                                                 |
@@ -52,6 +56,9 @@ app-01 bilerek kapatıldığında izleme panosu ve alarm:
 | `node_exporter` | Sunucu metriklerini yalnızca mon-01'e açar                        |
 | `docker`   | Docker ve Compose kurar                                                |
 | `monitoring` | Prometheus, Alertmanager ve Grafana'yı çalıştırır                    |
+| `postgresql` | PostgreSQL ve örnek veriyi kurar                                     |
+| `backup`   | Günlük yedek alır, satır sayılarını ve özetini kaydeder                |
+| `restore_test` | Yedeği her gün boş veritabanına yükleyip doğrular                  |
 
 ## Doğrulanan davranışlar
 
@@ -64,8 +71,21 @@ app-01 bilerek kapatıldığında izleme panosu ve alarm:
 | edge-01'de açık TCP portları (nmap)               | Yalnızca 22, 53, 80, 443         |
 | HTTP isteği                                       | 301 ile HTTPS'e yönlendirildi    |
 | Kapatılan sunucu için alarm süresi                | En fazla 88 saniye               |
+| 51.000 satırlık yedeğin geri yüklenmesi           | 0,85 saniye, satırlar eşleşti    |
+| Tek baytı bozulmuş yedek                          | Test reddetti, alarm çaldı       |
 | DNS bölge aktarımı (AXFR)                         | Reddedildi                       |
 | İmzası bozuk alan adı (dnssec-failed.org)         | DNSSEC denetimi reddetti         |
+
+## Yedeğin işe yaradığı nasıl kanıtlanıyor?
+
+1. app-01 her gün yedek alır. Tablo başına satır sayıları, yedekle aynı anlık
+   görüntüden hesaplanır.
+2. mon-01 yedeği kendisi çeker. Kullandığı anahtar, app-01'de yalnızca yedek
+   klasörünü okuyabilir.
+3. SHA-256 özeti denetlenir, yedek ağa kapalı ve boş bir PostgreSQL konteynerine
+   yüklenir.
+4. Satır sayıları karşılaştırılır. Sonuç, süre ve yedeğin yaşı Grafana'da
+   görünür. Test başarısızsa veya yedek 36 saatten eskiyse alarm çalar.
 
 ## Karşılaşılan bir sorun
 
@@ -117,7 +137,7 @@ parolası depoda bulunmaz.
 - [x] DNS ve HTTPS
 - [x] CI ve v1.0
 - [x] İzleme ve alarmlar
-- [ ] Yedekleme ve otomatik geri yükleme testi
+- [x] Yedekleme ve otomatik geri yükleme testi
 - [ ] Arıza deneyleri
 
 ## Gelecek fikirler
