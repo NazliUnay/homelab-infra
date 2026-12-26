@@ -1,0 +1,7 @@
+time,scenario,run,failed,took_over,dns_outage_ms,https_outage_ms
+2026-12-26T12:46:48,power,1,edge-02,edge-01,2829,2828
+2026-12-26T12:47:52,power,2,edge-01,edge-02,2827,2826
+2026-12-26T12:48:58,power,3,edge-02,edge-01,3228,3430
+2026-12-26T12:50:09,service,1,edge-01,edge-02,808,4439
+2026-12-26T12:50:31,service,2,edge-02,edge-01,807,3228
+2026-12-26T12:50:55,service,3,edge-01,edge-02,806,3427
