@@ -29,6 +29,8 @@ jobs:
         run: ansible-playbook ansible/site.yml --syntax-check
       - name: Check Ansible best practices
         run: ansible-lint
+      - name: Check shell scripts
+        run: shellcheck scripts/*.sh ansible/roles/*/files/*.sh
 
   secrets:
     name: Secret scan
