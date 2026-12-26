@@ -4,7 +4,7 @@ Hazırlayan: Şerife Nazlı Ünay
 
 ## 1. Proje Özeti
 
-homelab-infra, üç Linux sunucudan oluşan bir altyapıyı tamamen kodla kuran, izleyen ve yedekleyen açık kaynaklı bir projedir. Sunucular Vagrant ile oluşturulur, Ansible ile yapılandırılır.
+homelab-infra, dört Linux sunucudan oluşan bir altyapıyı tamamen kodla kuran, izleyen ve yedekleyen açık kaynaklı bir projedir. Sunucular Vagrant ile oluşturulur, Ansible ile yapılandırılır.
 
 Altyapı iç DNS, TLS korumalı web erişimi, metrik izleme ve PostgreSQL yedekleme hizmetlerini içerir. Her yedek otomatik olarak geri yüklenir ve sonucu, süresiyle birlikte dijital imzalı bir kanıt dosyasına kaydedilir.
 
@@ -30,21 +30,21 @@ Her sorun, depoda sürüm kontrolü altında tutulan bir bileşenle karşılanı
 
 ## 4. Yöntem
 
-Altyapı, görevleri ayrılmış üç sanal sunucuda kurulur ve bütün yapılandırma tek depodan uygulanır.
+Altyapı, görevleri ayrılmış dört sanal sunucuda kurulur ve bütün yapılandırma tek depodan uygulanır.
 
-Web trafiği yalnızca edge-01 üzerinden girer:
+Web ve DNS trafiği, iki edge sunucusunun paylaştığı sanal IP üzerinden girer:
 
 ```mermaid
 flowchart TB
     tarayici["Tarayıcı<br/>*.lab.internal"]
     ansible["Ansible<br/>Windows üzerinde WSL2"]
     subgraph lab["VirtualBox lab ağı"]
-        edge["<b>edge-01</b><br/>Nginx: TLS/HSTS, proxy<br/>BIND9: iç DNS"]
+        edge["<b>edge-01 ve edge-02</b><br/>Sanal IP: 192.168.56.10<br/>Nginx, BIND9, Keepalived"]
         app["<b>app-01</b><br/>PostgreSQL<br/>Günlük yedek"]
         mon["<b>mon-01</b><br/>Prometheus, Alertmanager, Grafana<br/>Geri yükleme testi, imza"]
     end
     tarayici -->|HTTPS, DNS| edge
-    ansible -.->|SSH, üç sunucuya| lab
+    ansible -.->|SSH, bütün sunuculara| lab
     edge -->|Grafana sayfaları| mon
     app -->|yedek kopyası| mon
     mon -->|metrik toplama| edge
@@ -57,7 +57,9 @@ Yedekler app-01 üzerinde alınır ve mon-01’e kopyalanır. Böylece tek bir s
 
 | Sunucu | Yönetim IP’si | Servis IP’si | RAM (GB) |
 | --- | --- | --- | --- |
-| edge-01 | 192.168.56.11 | 10.10.20.11 | 1 |
+| edge-01 | 192.168.56.11 | 10.10.20.11 | 0,75 |
+| edge-02 | 192.168.56.14 | 10.10.20.14 | 0,75 |
+| Sanal IP | 192.168.56.10 | | |
 | app-01 | 192.168.56.12 | 10.10.20.12 | 1,5 |
 | mon-01 | 192.168.56.13 | 10.10.20.13 | 1,5 |
 
@@ -70,6 +72,7 @@ Yedekler app-01 üzerinde alınır ve mon-01’e kopyalanır. Böylece tek bir s
 | Yapılandırma | Ansible, Ansible Vault | Sunuculara ajan kurulmaz, gizli değerler şifrelenir |
 | Ağ ve DNS | Netplan, BIND9 | Statik adresleme ve iç alan adı yönetimi sağlar |
 | Web erişimi | Nginx, yerel CA | TLS tek noktada sonlanır |
+| Yedeklilik | Keepalived (VRRP) | Arızalı sunucunun adresini diğeri kendiliğinden devralır |
 | Güvenlik | OpenSSH, UFW, Fail2ban | Yalnızca anahtarla giriş ve en az açık port ilkesi uygulanır |
 | İzleme | Prometheus, Grafana, Alertmanager | Metrik, görselleştirme ve alarm birlikte çalışır |
 | Yedekleme | pg\_dump, systemd timer | Günlük kaydı tutulur, kaçırılan görev sonradan çalıştırılabilir |
@@ -98,7 +101,7 @@ Zincir kaydı, denetleyen kişinin sunucu yöneticisine güvenmek istemediği du
 
 Yedeği düzenli olarak geri yükleyip sonucunu imzalama fikri yeni değildir. [SafeGrd](https://www.postgresql.org/about/news/safegrd-postgresql-backups-that-are-restored-and-checked-on-a-schedule-3414/), PostgreSQL yedeklerini zamanlanmış olarak geri yükler, satır sayılarını denetler ve [imzalı kayıt üretir](https://www.postgresql.org/message-id/179266138279.369661.14178242300796345811%40wrigleys.postgresql.org). Yedek özetini blokzincire yazmanın örnekleri ise [Acronis Notary](https://www.acronis.com/en/blog/posts/proving-backup-authenticity-acronis-notarytm-and-blockchain/) ve [US 12,306,722 B2](https://patentsgazette.uspto.gov/week20/OG/html/1534-3/US12306722-20250520.html) patentidir.
 
-Bu nedenle proje yeni bir yöntem iddiasında bulunmaz. Katkısı, yöntemi üç sunuculu bir altyapının tamamıyla birlikte açık kaynaklı ve yeniden kurulabilir biçimde uygulaması, sonuçlarını arıza deneyleriyle ölçmesidir.
+Bu nedenle proje yeni bir yöntem iddiasında bulunmaz. Katkısı, yöntemi küçük bir altyapının tamamıyla birlikte açık kaynaklı ve yeniden kurulabilir biçimde uygulaması, sonuçlarını arıza deneyleriyle ölçmesidir.
 
 İmzalı kanıtın sınırı şudur: Kanıtın sonradan değiştirildiği anlaşılır, ancak ele geçirilmiş bir sunucunun baştan yanlış kanıt üretmesi engellenmez. Silinen bir yedek de geri getirilemez.
 
@@ -119,7 +122,7 @@ Bu çalışma, modelin öğrenmesi için yeterli metrik birikmediğinden kapsam 
 
 ## 6. İş Paketleri
 
-Proje dokuz iş paketine ayrılmıştır. İlk dört paket tamamlandığında tek başına kullanılabilen v1.0 sürümü yayımlanır.
+v2.0 dokuz iş paketinden oluşur, v3.0 ile iki paket daha eklenir. İlk dört paket tamamlandığında tek başına kullanılabilen v1.0 sürümü yayımlanır.
 
 | İş paketi | Yapılacak işler | Çıktı ve tamamlanma ölçütü | Durum |
 | --- | --- | --- | --- |
@@ -132,19 +135,19 @@ Proje dokuz iş paketine ayrılmıştır. İlk dört paket tamamlandığında te
 | İP7 Kanıt ve arıza testi | Literatür taraması, kanıt imzalama, doğrulama betiği, üç arıza deneyi | Değiştirilen yedek doğrulamada reddedilir, deney süreleri raporlanır | Tamamlandı |
 | İP8 Yayın ve tanıtım | Temiz kurulum denemesi, lisans, v2.0 sürümü ve proje README’si | Temiz kurulum testi geçer, v2.0 etiketi yayımlanır | Tamamlandı |
 | İP9 Raporlama | Proje günlüğü, test sonuçları, ekran görüntüleri | Rapor proje bitiminde eksiksizdir | Tamamlandı |
+| İP10 Yedekli giriş sunucusu | İkinci edge sunucusu, Keepalived, geçiş deneyi | İkinci sunucu ortak IP’yi devralır, kesinti süresi ölçülür | Tamamlandı |
 
 ### Sonraki sürüm: v3.0
 
-v2.0 tamamlanmış sürümdür. Aşağıdaki iki iş paketi planlanmıştır, henüz başlanmamıştır.
+v3.0’ın ilk paketi İP10 tamamlandı. Aşağıdaki paket planlanmıştır, henüz başlanmamıştır.
 
 | İş paketi | Kapatacağı eksik | Tamamlanma ölçütü |
 | --- | --- | --- |
-| İP10 Yedekli giriş sunucusu (Keepalived) | edge-01 kapanınca DNS ve HTTPS birlikte kesilir | İkinci sunucu ortak IP’yi devralır, kesinti süresi ölçülür |
 | İP11 Belirli bir ana dönüş (WAL arşivleme) | Günlük yedekte en kötü durumda 24 saatlik veri kaybolur | Veritabanı seçilen bir ana döndürülür, veri kaybı ölçülür |
 
 ## 7. Test ve Başarı Ölçütleri
 
-Proje, aşağıdaki dokuz testin tamamı geçtiğinde başarılı sayılır. Dokuz testin tamamı geçti. Sıfırdan kurulum v1.0 kapsamında 11 dakika 35 saniye, tam kapsamda yaklaşık 24 dakika sürdü.
+v2.0, aşağıdaki dokuz testin tamamı geçtiğinde başarılı sayılır. Dokuz testin tamamı geçti. Sıfırdan kurulum v1.0 kapsamında 11 dakika 35 saniye, tam kapsamda yaklaşık 24 dakika sürdü.
 
 | Test | Yöntem | Hedef | Sonuç |
 | --- | --- | --- | --- |
@@ -172,6 +175,19 @@ Toparlanma süresi, onarımın başladığı andan ölçüldü ve onarımı beti
 
 Bozuk yedekte geri yükleme testi elle hemen başlatıldı. Günlük çalışmada bozulma, en geç bir sonraki günlük testte fark edilir. Disk deneyinde disk, yüzde 8 boş alan kalana kadar dolduruldu.
 
+### Edge geçişinin sonuçları
+
+Sanal IP’yi tutan sunucu aniden kapandığında hizmet ortalama 3 saniye kesildi. Her deney üç kez tekrarlandı, süreler saniyedir.
+
+| Arıza | DNS kesintisi, ortalama (aralık) | HTTPS kesintisi, ortalama (aralık) |
+| --- | --- | --- |
+| Etkin sunucunun aniden kapanması | 3,0 (2,8-3,2) | 3,0 (2,8-3,4) |
+| Etkin sunucuda yalnızca Nginx’in durması | 0,8 (0,8-0,8) | 3,7 (3,2-4,4) |
+
+Nginx durduğunda HTTPS kesintisi daha uzundur, çünkü denetim iki saniyede bir çalışır ve arızayı üst üste iki başarısız sonuçtan sonra kabul eder. DNS bu sırada cevap vermeye devam eder, yalnızca adres taşınırken kesilir.
+
+Kesinti, iki başarılı cevap arasındaki en uzun süredir. Sorgular 0,2 saniyede bir gönderilir, ölçüm bu hassasiyettedir.
+
 ## 8. Maliyet ve Uygulanabilirlik
 
 Yazılım maliyeti 0 TL’dir, çünkü bütün bileşenler ücretsiz kullanılabilir. Sanal makineler mevcut kişisel bilgisayarda çalışır.
@@ -179,11 +195,11 @@ Yazılım maliyeti 0 TL’dir, çünkü bütün bileşenler ücretsiz kullanıla
 | Kalem | İhtiyaç | Tahmini maliyet |
 | --- | --- | --- |
 | Bilgisayar | Mevcut Windows bilgisayar | 0 TL |
-| Sanal makineler | Toplam 4 GB RAM (1 + 1,5 + 1,5) | 0 TL |
+| Sanal makineler | Toplam 4,5 GB RAM (2 × 0,75 + 2 × 1,5) | 0 TL |
 | Yazılım | Bölüm 4’teki araçlar | 0 TL |
 | Kod barındırma ve CI | Herkese açık GitHub deposu | 0 TL |
 
-Bilgisayarda 16 GB RAM vardır ve başlangıçtaki ölçümde 7,6 GB kullanılabilir durumdaydı. WSL2 ve Windows için pay bırakmak üzere sanal makineler toplam 4 GB ile sınırlandırıldı.
+Bilgisayarda 16 GB RAM vardır ve başlangıçtaki ölçümde 7,6 GB kullanılabilir durumdaydı. WSL2 ve Windows için pay bırakmak üzere sanal makineler v2.0’da toplam 4 GB ile sınırlandırıldı. İkinci edge eklenirken her edge’in belleği 0,75 GB’a düşürüldü.
 
 ## 9. Hedef Kitle ve Yaygınlaştırma
 
@@ -284,6 +300,16 @@ Her iş paketinde yapılan iş, karşılaşılan sorun ve kanıt olan commit num
 **Sorun ve çözüm:** Mimari çizimi ilk plandaki web uygulamasını gösteriyordu. Çizim kurulan sisteme göre düzeltildi.
 
 **Kanıt:** docs/rapor.md
+
+### İP10 Yedekli giriş sunucusu
+
+**Yapılanlar:** edge-01’in ikizi olan edge-02 kuruldu. İki sunucu Keepalived ile 192.168.56.10 adresini paylaşıyor. Denetim betiği DNS ve web cevabını iki saniyede bir sınıyor. Etkin sunucu öldürüldüğünde diğeri adresi devraldı, tarayıcı aynı adresten sayfayı almaya devam etti. Geri gelen sunucu adresi geri almadı, böylece ikinci bir kesinti olmadı.
+
+**Sorun ve çözüm:** BIND9 ayarında edge-01’in adresleri sabit yazılıydı. edge-02’ye aynı dosya gitseydi kurulum hatasız biterdi, ama sunucu ağdan gelen sorgulara cevap vermezdi. Dosya, her sunucunun kendi adresini yazan bir şablona dönüştürüldü. İlk kurulumda iki Keepalived aynı anda yeniden yüklendi ve ikisi de kısa süre arızalı göründü. Playbook’a serial: 1 eklenerek sunucuların sırayla güncellenmesi sağlandı. Ölçüm betiğinin ilk hali, HTTPS’e hiç ulaşamadığında kesintiyi 0 ms yazıyordu. Betik artık geçerli cevap almadan ölçüm kaydetmiyor.
+
+**Sınır:** İki edge birbirini göremez ama ikisi de çalışırsa adresi ikisi birden alabilir (split-brain). Bu durum denenmedi.
+
+**Kanıt:** DNS şablonu: 15e36b7. edge-02: bbaa9e9. Keepalived: a8b04d7. Ölçümler: docs/experiments/failover.csv
 
 ## 12. Kaynaklar
 

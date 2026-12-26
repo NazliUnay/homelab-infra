@@ -2,11 +2,12 @@
 
 [![CI](https://github.com/NazliUnay/homelab-infra/actions/workflows/ci.yml/badge.svg)](https://github.com/NazliUnay/homelab-infra/actions/workflows/ci.yml)
 
-Üç Linux sunucudan oluşan bir altyapıyı kodla kuran, izleyen ve yedekleyen
+Dört Linux sunucudan oluşan bir altyapıyı kodla kuran, izleyen ve yedekleyen
 kişisel bir sistem ve ağ yönetimi projesi.
 
 > **Durum:** Planlanan kapsam tamamlandı. Ağ, güvenlik ayarları, DNS, HTTPS, CI,
 > izleme, yedekleme, otomatik geri yükleme testi ve arıza deneyleri çalışıyor.
+> v3.0 kapsamında yedekli giriş sunucusu eklendi.
 
 ![Grafana panosu: üç sunucu açık, son yedek geri yüklenebiliyor, aktif alarm yok](docs/images/grafana-healthy.png)
 
@@ -24,10 +25,13 @@ her yedeğin gerçekten geri yüklenebildiğini kanıtlamaktır.
 
 | Sunucu  | Yönetim IP    | Servis IP   | Görev                                                 |
 | ------- | ------------- | ----------- | ----------------------------------------------------- |
-| edge-01 | 192.168.56.11 | 10.10.20.11 | BIND9, Nginx (TLS)                                    |
+| edge-01 | 192.168.56.11 | 10.10.20.11 | BIND9, Nginx (TLS), Keepalived                        |
+| edge-02 | 192.168.56.14 | 10.10.20.14 | edge-01'in ikizi                                      |
 | app-01  | 192.168.56.12 | 10.10.20.12 | PostgreSQL, günlük yedek                              |
 | mon-01  | 192.168.56.13 | 10.10.20.13 | Prometheus, Alertmanager, Grafana, geri yükleme testi |
 
+- **Sanal IP** (`192.168.56.10`): DNS ve web istekleri bu adrese gelir. Adresi iki
+  edge sunucusundan biri tutar, o arızalanırsa diğeri devralır.
 - **Yönetim ağı** (`192.168.56.0/24`): SSH ve Ansible bu ağdan bağlanır.
 - **Servis ağı** (`10.10.20.0/24`): Yalnızca sunucular arasındadır, ana
   bilgisayardan erişilemez.
@@ -57,6 +61,7 @@ Yedek dosyasında tek bir bayt bilerek bozulduğunda geri yükleme testi:
 | `network`  | Netplan dosyalarını yalnızca root'un okumasına izin verir              |
 | `dns`      | `lab.internal` adlarını çözer, dış sorguları TLS ile şifreleyip iletir |
 | `web`      | Örnek sayfayı ve Grafana'yı HTTPS ve HSTS ile sunar                    |
+| `keepalived` | Sanal IP'yi sağlıklı edge sunucusunda tutar                          |
 | `node_exporter` | Sunucu metriklerini yalnızca mon-01'e açar                        |
 | `docker`   | Docker ve Compose kurar                                                |
 | `monitoring` | Prometheus, Alertmanager ve Grafana'yı çalıştırır                    |
@@ -68,7 +73,8 @@ Yedek dosyasında tek bir bayt bilerek bozulduğunda geri yükleme testi:
 
 | Test                                              | Sonuç                            |
 | ------------------------------------------------- | -------------------------------- |
-| Bütün sistemin silinip sıfırdan kurulması         | Yaklaşık 24 dakika               |
+| Üç sunuculu v2.0'ın silinip sıfırdan kurulması    | Yaklaşık 24 dakika               |
+| Etkin edge sunucusunun aniden kapanması           | Ortalama 3 saniye kesinti        |
 | Playbook'un tekrar çalıştırılması                 | Üç sunucuda da `changed=0`       |
 | Parolayla SSH girişi                              | Üç sunucuda da reddedildi        |
 | Üst üste hatalı SSH girişi                        | Kaynak adres engellendi          |
@@ -119,6 +125,19 @@ yedekte geri yükleme testi elle hemen başlatıldı; günlük çalışmada bozu
 sonraki günlük testte fark edilir. Ham veriler:
 [results.csv](docs/experiments/results.csv)
 
+### Edge sunucusu arızalanınca
+
+`scripts/failover-experiment.sh`, sanal IP'yi tutan sunucuyu bozar ve hizmetin
+cevap vermediği en uzun süreyi ölçer. Her deney üç kez tekrarlandı.
+
+| Arıza                         | DNS kesintisi (aralık) | HTTPS kesintisi (aralık) |
+| ----------------------------- | ---------------------- | ------------------------ |
+| Sunucunun aniden kapanması    | 3,0 sn (2,8-3,2)       | 3,0 sn (2,8-3,4)         |
+| Yalnızca Nginx'in durması     | 0,8 sn (0,8-0,8)       | 3,7 sn (3,2-4,4)         |
+
+Sorgular 0,2 saniyede bir gönderilir, ölçüm bu hassasiyettedir. Ham veriler:
+[failover.csv](docs/experiments/failover.csv)
+
 ## Karşılaşılan bir sorun
 
 BIND9 dış alan adlarını `SERVFAIL` ile reddediyordu. DNSSEC doğrulaması atlanınca
@@ -152,7 +171,7 @@ ile kaldırın.
 
 Sanal makineler `vagrant up` bitmeden hazır olmaz; `ansible-playbook` komutunu
 ondan sonra çalıştırın. Tam kurulum, Vagrant kutusu önceden indirilmişken yaklaşık
-24 dakika sürdü.
+24 dakika sürdü. Bu süre üç sunuculu v2.0 ile ölçüldü.
 
 Her gönderimde GitHub Actions; `yamllint`, `ansible-lint`, `shellcheck` ve
 sözdizimi denetimini çalıştırır, `gitleaks` ile tüm commit geçmişinde sır arar.
@@ -162,6 +181,8 @@ parolası depoda bulunmaz.
 
 ## Bilinen sınırlar
 
+- İki edge sunucusu birbirini göremez ama ikisi de çalışırsa sanal IP'yi ikisi
+  birden alabilir (split-brain). Bu durum denenmedi.
 - İzleme yalnızca mon-01'de çalışır. Bu sunucu çökerse alarm üretilemez.
 - Alarmlar panoda görünür, dışarıya bildirim gönderilmez.
 - Geri yükleme süresi 51.000 satırlık küçük bir örnek veriyle ölçüldü.
@@ -177,7 +198,7 @@ parolası depoda bulunmaz.
 - [x] İzleme ve alarmlar
 - [x] Yedekleme ve otomatik geri yükleme testi
 - [x] Arıza deneyleri ve v2.0
-- [ ] v3.0: Yedekli giriş sunucusu (Keepalived)
+- [x] v3.0: Yedekli giriş sunucusu (Keepalived)
 - [ ] v3.0: Veritabanını belirli bir ana döndürmek (WAL arşivleme)
 
 ## Gelecek fikirler
