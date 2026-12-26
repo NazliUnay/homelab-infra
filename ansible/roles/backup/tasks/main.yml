@@ -1,0 +1,62 @@
+---
+- name: Install rsync
+  ansible.builtin.apt:
+    name: rsync
+    state: present
+
+- name: Create backup reader group
+  ansible.builtin.group:
+    name: pgbackup
+    system: true
+
+- name: Create backup reader user
+  ansible.builtin.user:
+    name: pgbackup
+    group: pgbackup
+    system: true
+    shell: /bin/sh
+    home: /home/pgbackup
+
+- name: Create backup directory
+  ansible.builtin.file:
+    path: /var/backups/homelab-pg
+    state: directory
+    owner: postgres
+    group: pgbackup
+    mode: "2750"
+
+- name: Install backup files
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - src: homelab-row-counts.sql
+      dest: /usr/local/share/homelab-row-counts.sql
+      mode: "0644"
+    - src: pg-backup.sh
+      dest: /usr/local/sbin/pg-backup
+      mode: "0755"
+    - src: pg-backup.service
+      dest: /etc/systemd/system/pg-backup.service
+      mode: "0644"
+    - src: pg-backup.timer
+      dest: /etc/systemd/system/pg-backup.timer
+      mode: "0644"
+  notify: Reload systemd
+
+- name: Allow the monitoring server to fetch backups
+  community.general.ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+    src: "{{ hostvars['mon-01'].service_ip }}"
+
+- name: Enable backup timer
+  ansible.builtin.systemd_service:
+    name: pg-backup.timer
+    state: started
+    enabled: true
+    daemon_reload: true

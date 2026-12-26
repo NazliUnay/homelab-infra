@@ -1,0 +1,84 @@
+---
+- name: Install rsync
+  ansible.builtin.apt:
+    name: rsync
+    state: present
+
+- name: Create restore test directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: /root/.ssh, mode: "0700" }
+    - { path: /var/backups/homelab-pg, mode: "0750" }
+    - { path: /var/lib/prometheus/node-exporter, mode: "0755" }
+
+- name: Generate the key used to fetch backups
+  ansible.builtin.command:
+    cmd: ssh-keygen -q -t ed25519 -N "" -C pgbackup@mon-01 -f /root/.ssh/pgbackup
+    creates: /root/.ssh/pgbackup
+
+- name: Read the public key
+  ansible.builtin.slurp:
+    src: /root/.ssh/pgbackup.pub
+  register: restore_test_public_key
+
+- name: Allow read-only access to the backup directory
+  ansible.posix.authorized_key:
+    user: pgbackup
+    key: "{{ restore_test_public_key.content | b64decode | trim }}"
+    key_options: >-
+      restrict,from="{{ hostvars['mon-01'].service_ip }}",command="/usr/bin/rrsync -ro /var/backups/homelab-pg"
+    exclusive: true
+  delegate_to: app-01
+
+- name: Read the host key of app-01
+  ansible.builtin.slurp:
+    src: /etc/ssh/ssh_host_ed25519_key.pub
+  register: restore_test_host_key
+  delegate_to: app-01
+
+- name: Trust the host key of app-01
+  ansible.builtin.known_hosts:
+    path: /root/.ssh/known_hosts
+    name: "{{ hostvars['app-01'].service_ip }}"
+    key: >-
+      {{ hostvars['app-01'].service_ip }}
+      {{ (restore_test_host_key.content | b64decode).split()[:2] | join(' ') }}
+
+- name: Install restore test files
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - src: "{{ role_path }}/../backup/files/homelab-row-counts.sql"
+      dest: /usr/local/share/homelab-row-counts.sql
+      mode: "0644"
+    - src: pg-restore-test.sh
+      dest: /usr/local/sbin/pg-restore-test
+      mode: "0755"
+    - src: pg-restore-test.service
+      dest: /etc/systemd/system/pg-restore-test.service
+      mode: "0644"
+    - src: pg-restore-test.timer
+      dest: /etc/systemd/system/pg-restore-test.timer
+      mode: "0644"
+  notify: Reload systemd
+
+- name: Download the PostgreSQL image
+  ansible.builtin.command: docker pull postgres:16.16-bookworm
+  register: restore_test_pull
+  changed_when: "'Downloaded newer image' in restore_test_pull.stdout"
+
+- name: Enable restore test timer
+  ansible.builtin.systemd_service:
+    name: pg-restore-test.timer
+    state: started
+    enabled: true
+    daemon_reload: true

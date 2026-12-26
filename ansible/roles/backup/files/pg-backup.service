@@ -1,0 +1,15 @@
+[Unit]
+Description=Back up the homelab PostgreSQL database
+After=postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=oneshot
+User=postgres
+Group=pgbackup
+ExecStart=/usr/local/sbin/pg-backup
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/backups/homelab-pg

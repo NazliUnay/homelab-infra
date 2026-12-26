@@ -32,3 +32,22 @@ groups:
         annotations:
           summary: "{{ $labels.instance }} belleği azaldı"
           description: "Kullanılabilir bellek yüzde {{ $value | printf \"%.0f\" }}."
+
+  - name: backups
+    rules:
+      - alert: RestoreTestFailed
+        expr: homelab_restore_success == 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "Son yedek geri yüklenemedi"
+          description: "Ayrıntı için mon-01 üzerinde pg-restore-test günlüğüne bakın."
+
+      - alert: BackupTooOld
+        expr: time() - homelab_restore_backup_timestamp_seconds > 36 * 3600
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Denenen son yedek 36 saatten eski"
+          description: "Yedekleme veya geri yükleme testi çalışmıyor olabilir."

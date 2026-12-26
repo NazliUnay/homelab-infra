@@ -16,9 +16,17 @@
     - dns
     - web
 
+- name: Database
+  hosts: app
+  become: true
+  roles:
+    - postgresql
+    - backup
+
 - name: Monitoring
   hosts: monitoring
   become: true
   roles:
     - docker
     - monitoring
+    - restore_test
