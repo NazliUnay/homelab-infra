@@ -57,12 +57,13 @@
     group: root
     mode: "0644"
 
-- name: Allow Grafana from the reverse proxy only
+- name: Allow Grafana from the reverse proxies only
   community.general.ufw:
     rule: allow
     port: "3000"
     proto: tcp
-    src: "{{ hostvars['edge-01'].service_ip }}"
+    src: "{{ hostvars[item].service_ip }}"
+  loop: "{{ groups['edge'] }}"
 
 - name: Start monitoring stack
   community.docker.docker_compose_v2:
