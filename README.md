@@ -135,6 +135,10 @@ cevap vermediği en uzun süreyi ölçer. Her deney üç kez tekrarlandı.
 | Sunucunun aniden kapanması    | 3,0 sn (2,8-3,2)       | 3,0 sn (2,8-3,4)         |
 | Yalnızca Nginx'in durması     | 0,8 sn (0,8-0,8)       | 3,7 sn (3,2-4,4)         |
 
+edge-02 (ve test için app-01) kapalıyken izleme panosu edge-01 üzerinden açılıyor:
+
+![Grafana panosunda edge-02 ve app-01 kapalı, edge-01 açık](docs/images/grafana-edge-down.png)
+
 Sorgular 0,2 saniyede bir gönderilir, ölçüm bu hassasiyettedir. Ham veriler:
 [failover.csv](docs/experiments/failover.csv)
 
@@ -183,6 +187,7 @@ parolası depoda bulunmaz.
 
 - İki edge sunucusu birbirini göremez ama ikisi de çalışırsa sanal IP'yi ikisi
   birden alabilir (split-brain). Bu durum denenmedi.
+- İki edge aynı bilgisayarda çalışır. Bilgisayar kapanırsa ikisi birlikte gider.
 - İzleme yalnızca mon-01'de çalışır. Bu sunucu çökerse alarm üretilemez.
 - Alarmlar panoda görünür, dışarıya bildirim gönderilmez.
 - Geri yükleme süresi 51.000 satırlık küçük bir örnek veriyle ölçüldü.

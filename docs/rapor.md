@@ -303,11 +303,11 @@ Her iş paketinde yapılan iş, karşılaşılan sorun ve kanıt olan commit num
 
 ### İP10 Yedekli giriş sunucusu
 
-**Yapılanlar:** edge-01’in ikizi olan edge-02 kuruldu. İki sunucu Keepalived ile 192.168.56.10 adresini paylaşıyor. Denetim betiği DNS ve web cevabını iki saniyede bir sınıyor. Etkin sunucu öldürüldüğünde diğeri adresi devraldı, tarayıcı aynı adresten sayfayı almaya devam etti. Geri gelen sunucu adresi geri almadı, böylece ikinci bir kesinti olmadı.
+**Yapılanlar:** edge-01’in ikizi olan edge-02 kuruldu. İki sunucu Keepalived ile 192.168.56.10 adresini paylaşıyor. Denetim betiği DNS ve web cevabını iki saniyede bir sınıyor. Etkin sunucu öldürüldüğünde diğeri adresi devraldı, tarayıcı aynı adresten sayfayı almaya devam etti. Geri gelen sunucu adresi geri almadı, böylece ikinci bir kesinti olmadı. Grafana panosu iki edge üzerinden de ayrı ayrı açıldı.
 
 **Sorun ve çözüm:** BIND9 ayarında edge-01’in adresleri sabit yazılıydı. edge-02’ye aynı dosya gitseydi kurulum hatasız biterdi, ama sunucu ağdan gelen sorgulara cevap vermezdi. Dosya, her sunucunun kendi adresini yazan bir şablona dönüştürüldü. İlk kurulumda iki Keepalived aynı anda yeniden yüklendi ve ikisi de kısa süre arızalı göründü. Playbook’a serial: 1 eklenerek sunucuların sırayla güncellenmesi sağlandı. Ölçüm betiğinin ilk hali, HTTPS’e hiç ulaşamadığında kesintiyi 0 ms yazıyordu. Betik artık geçerli cevap almadan ölçüm kaydetmiyor.
 
-**Sınır:** İki edge birbirini göremez ama ikisi de çalışırsa adresi ikisi birden alabilir (split-brain). Bu durum denenmedi.
+**Sınır:** İki edge birbirini göremez ama ikisi de çalışırsa adresi ikisi birden alabilir (split-brain). Bu durum denenmedi. Yedeklilik tek arızaya karşı korur: test sırasında iki edge birden kapatıldığında hizmet tamamen kesildi. Gerçek bir ortamda iki sunucu ayrı fiziksel makinelerde olmalıdır.
 
 **Kanıt:** DNS şablonu: 15e36b7. edge-02: bbaa9e9. Keepalived: a8b04d7. Ölçümler: docs/experiments/failover.csv
 
