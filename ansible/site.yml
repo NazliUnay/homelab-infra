@@ -24,6 +24,7 @@
   roles:
     - postgresql
     - backup
+    - wal_archive
 
 - name: Monitoring
   hosts: monitoring

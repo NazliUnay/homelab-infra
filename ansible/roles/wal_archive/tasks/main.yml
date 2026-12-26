@@ -1,0 +1,66 @@
+---
+- name: Create archive directories
+  ansible.builtin.file:
+    path: "/var/backups/homelab-pg/{{ item }}"
+    state: directory
+    owner: postgres
+    group: pgbackup
+    mode: "2750"
+  loop:
+    - pitr
+    - pitr/wal
+    - pitr/base
+
+- name: Install WAL archive files
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - src: pg-archive-wal.sh
+      dest: /usr/local/bin/pg-archive-wal
+      mode: "0755"
+    - src: pg-base-backup.sh
+      dest: /usr/local/sbin/pg-base-backup
+      mode: "0755"
+    - src: pg-base-backup.service
+      dest: /etc/systemd/system/pg-base-backup.service
+      mode: "0644"
+    - src: pg-base-backup.timer
+      dest: /etc/systemd/system/pg-base-backup.timer
+      mode: "0644"
+  notify: Reload systemd
+
+- name: Enable WAL archiving
+  ansible.builtin.copy:
+    src: archive.conf
+    dest: /etc/postgresql/16/main/conf.d/archive.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart PostgreSQL
+
+- name: Apply the archive settings before the first base backup
+  ansible.builtin.meta: flush_handlers
+
+- name: Look for an existing base backup
+  ansible.builtin.find:
+    paths: /var/backups/homelab-pg/pitr/base
+    patterns: "base-*"
+    file_type: directory
+  register: wal_archive_base_backups
+
+- name: Take the first base backup
+  ansible.builtin.systemd_service:
+    name: pg-base-backup.service
+    state: started
+    daemon_reload: true
+  when: wal_archive_base_backups.matched == 0
+
+- name: Enable base backup timer
+  ansible.builtin.systemd_service:
+    name: pg-base-backup.timer
+    state: started
+    enabled: true
