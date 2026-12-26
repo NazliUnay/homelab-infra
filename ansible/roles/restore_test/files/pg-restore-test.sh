@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Fetches the latest backup, restores it into an empty database and compares row counts.
+# Fetches the latest backup, restores it into an empty database, compares row counts
+# and signs a record of the result.
 set -Eeuo pipefail
 umask 027
 
@@ -7,10 +8,32 @@ success=0
 backup_time=0
 duration=0
 rows=0
+name=""
+
+write_evidence() {
+  local file result=failed
+  [[ "${success}" == 1 ]] && result=passed
+  file="/var/lib/homelab-evidence/$(date -u +%Y%m%dT%H%M%SZ).json"
+  cat > "${file}" <<EVIDENCE
+{
+  "backup": "${name}",
+  "backup_sha256": "$(sha256sum "${name}.dump" | cut -d ' ' -f 1)",
+  "result": "${result}",
+  "rows": ${rows},
+  "restore_seconds": ${duration},
+  "tested_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+  "code_version": "$(cat /etc/homelab-release)"
+}
+EVIDENCE
+  ssh-keygen -q -Y sign -f /root/.ssh/restore-evidence -n homelab-restore "${file}"
+}
 
 finish() {
   docker rm --force --volumes homelab-restore-test > /dev/null 2>&1 || true
   umask 022
+  if [[ -n "${name}" ]]; then
+    write_evidence || success=0
+  fi
   cat > /var/lib/prometheus/node-exporter/homelab_restore.prom.tmp <<METRICS
 # HELP homelab_restore_success Whether the last restore test passed.
 # TYPE homelab_restore_success gauge
