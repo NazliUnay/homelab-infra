@@ -10,6 +10,8 @@ kişisel bir sistem ve ağ yönetimi projesi.
 
 ![Grafana panosu: üç sunucu açık, son yedek geri yüklenebiliyor, aktif alarm yok](docs/images/grafana-healthy.png)
 
+Tasarım kararları, ölçümler ve karşılaşılan sorunlar: **[Proje Detay Raporu](docs/rapor.md)**
+
 ## Neden?
 
 Elle kurulan sunucular zamanla birbirinden farklılaşır ve bozulduğunda aynı
@@ -174,17 +176,16 @@ parolası depoda bulunmaz.
 - [x] CI ve v1.0
 - [x] İzleme ve alarmlar
 - [x] Yedekleme ve otomatik geri yükleme testi
-- [x] Arıza deneyleri
+- [x] Arıza deneyleri ve v2.0
+- [ ] v3.0: Yedekli giriş sunucusu (Keepalived)
+- [ ] v3.0: Veritabanını belirli bir ana döndürmek (WAL arşivleme)
 
 ## Gelecek fikirler
 
-Bunlar planlanan kapsamın dışındadır, temel sürüm bittikten sonra
-değerlendirilecek.
+Bunlar henüz planlanmadı, v3.0'dan sonra değerlendirilecek.
 
 - **NetBox:** IP ve sunucu envanterini tek yerde tutmak
-- **HAProxy + Keepalived:** Giriş sunucusu düşünce trafiği yedeğine geçirmek
 - **Loki:** Bütün sunucuların log'larını Grafana'da toplamak
-- **WAL arşivleme (PITR):** Veritabanını belirli bir ana döndürmek
 - **step-ca:** Sertifikaları otomatik yenilemek
 - **WireGuard:** Yönetim ağına yalnızca VPN üzerinden girmek
 - **PowerDNS:** BIND9 ile karşılaştırmak
