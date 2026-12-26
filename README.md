@@ -8,6 +8,8 @@ kişisel bir sistem ve ağ yönetimi projesi.
 > **Durum:** Planlanan kapsam tamamlandı. Ağ, güvenlik ayarları, DNS, HTTPS, CI,
 > izleme, yedekleme, otomatik geri yükleme testi ve arıza deneyleri çalışıyor.
 
+![Grafana panosu: üç sunucu açık, son yedek geri yüklenebiliyor, aktif alarm yok](docs/images/grafana-healthy.png)
+
 ## Neden?
 
 Elle kurulan sunucular zamanla birbirinden farklılaşır ve bozulduğunda aynı
@@ -64,7 +66,7 @@ Yedek dosyasında tek bir bayt bilerek bozulduğunda geri yükleme testi:
 
 | Test                                              | Sonuç                            |
 | ------------------------------------------------- | -------------------------------- |
-| Üç sunucunun silinip sıfırdan kurulması           | 11 dakika 35 saniye              |
+| Bütün sistemin silinip sıfırdan kurulması         | Yaklaşık 24 dakika               |
 | Playbook'un tekrar çalıştırılması                 | Üç sunucuda da `changed=0`       |
 | Parolayla SSH girişi                              | Üç sunucuda da reddedildi        |
 | Üst üste hatalı SSH girişi                        | Kaynak adres engellendi          |
@@ -146,8 +148,12 @@ ansible-playbook ansible/site.yml
 Sunucuları silip yeniden kurduysanız eski SSH kimliklerini `ssh-keygen -R <IP>`
 ile kaldırın.
 
-Her gönderimde GitHub Actions; `yamllint`, `ansible-lint` ve sözdizimi
-denetimini çalıştırır, `gitleaks` ile tüm commit geçmişinde sır arar.
+Sanal makineler `vagrant up` bitmeden hazır olmaz; `ansible-playbook` komutunu
+ondan sonra çalıştırın. Tam kurulum, Vagrant kutusu önceden indirilmişken yaklaşık
+24 dakika sürdü.
+
+Her gönderimde GitHub Actions; `yamllint`, `ansible-lint`, `shellcheck` ve
+sözdizimi denetimini çalıştırır, `gitleaks` ile tüm commit geçmişinde sır arar.
 
 Depodaki özel anahtar şifrelidir. Sertifika otoritesinin anahtarı ve Vault
 parolası depoda bulunmaz.
@@ -184,3 +190,7 @@ değerlendirilecek.
 - **PowerDNS:** BIND9 ile karşılaştırmak
 - **Anomali tespiti:** Öğrenen bir modeli sabit eşikli alarmlarla karşılaştırmak
 - **Blokzincir kaydı:** İmzalı kanıtı zincir kaydıyla karşılaştırmak
+
+## Lisans
+
+[MIT](LICENSE)
