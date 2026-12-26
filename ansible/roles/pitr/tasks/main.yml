@@ -40,6 +40,9 @@
     - src: pg-pitr-restore.sh
       dest: /usr/local/sbin/pg-pitr-restore
       mode: "0755"
+    - src: pg-find-drops.sh
+      dest: /usr/local/sbin/pg-find-drops
+      mode: "0755"
     - src: pg-wal-fetch.service
       dest: /etc/systemd/system/pg-wal-fetch.service
       mode: "0644"
