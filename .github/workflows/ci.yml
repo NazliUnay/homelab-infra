@@ -31,6 +31,8 @@ jobs:
         run: ansible-lint
       - name: Check shell scripts
         run: shellcheck scripts/*.sh ansible/roles/*/files/*.sh
+      - name: Test the control panel
+        run: python3 -m unittest discover -s panel
 
   secrets:
     name: Secret scan
