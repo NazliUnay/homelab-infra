@@ -123,7 +123,7 @@ Bu çalışma, modelin öğrenmesi için yeterli metrik birikmediğinden kapsam 
 
 ## 6. İş Paketleri
 
-v2.0 dokuz iş paketinden oluşur, v3.0 iki, v4.0 bir paket daha ekler. İlk dört paket tamamlandığında tek başına kullanılabilen v1.0 sürümü yayımlanır.
+v2.0 dokuz iş paketinden oluşur, v3.0 iki, v4.0 ve v5.0 birer paket daha ekler. İlk dört paket tamamlandığında tek başına kullanılabilen v1.0 sürümü yayımlanır.
 
 | İş paketi | Yapılacak işler | Çıktı ve tamamlanma ölçütü | Durum |
 | --- | --- | --- | --- |
@@ -139,10 +139,11 @@ v2.0 dokuz iş paketinden oluşur, v3.0 iki, v4.0 bir paket daha ekler. İlk dö
 | İP10 Yedekli giriş sunucusu | İkinci edge sunucusu, Keepalived, geçiş deneyi | İkinci sunucu ortak IP’yi devralır, kesinti süresi ölçülür | Tamamlandı |
 | İP11 Belirli bir ana dönüş | WAL arşivi, tam kopya, geri dönüş betiği, kurtarma deneyi | Veritabanı seçilen bir ana döndürülür, veri kaybı ölçülür | Tamamlandı |
 | İP12 Kontrol paneli | Sunucuları açıp kapatan ve bağlanan yerel web sayfası | Riskli işlem öncesinde sorar, otomatik testler geçer | Tamamlandı |
+| İP13 Panelden veri kurtarma | Yedek testi, silme anını bulma, geçmişe dönme ve tabloyu geri taşıma düğmeleri | Bilerek silinen tablo yalnızca panel kullanılarak eksiksiz geri gelir | Tamamlandı |
 
 ### Sürümler
 
-v1.0 ilk dört paketi, v2.0 dokuz paketi kapsar. İP10 ve İP11 v3.0’a, İP12 v4.0’a aittir. Yeni paketler tabloya satır eklenerek işlenir.
+v1.0 ilk dört paketi, v2.0 dokuz paketi kapsar. İP10 ve İP11 v3.0’a, İP12 v4.0’a, İP13 v5.0’a aittir. Yeni paketler tabloya satır eklenerek işlenir.
 
 ## 7. Test ve Başarı Ölçütleri
 
@@ -352,6 +353,16 @@ Her iş paketinde yapılan iş, karşılaşılan sorun ve kanıt olan commit num
 **Sorun ve çözüm:** VirtualBox bir sunucuyu açarken birkaç saniye bekletiyor, panel bu sırada eski durumu gösteriyordu. İkinci kez basıldığında anlaşılmaz bir hata çıkıyordu. Yeni durum artık komut bitmeden gösteriliyor ve hata nedenini söylüyor.
 
 **Kanıt:** 17 otomatik test. Kod: panel/
+
+### İP13 Panelden veri kurtarma
+
+**Yapılanlar:** İP11’deki kurtarma adımları panele taşındı. Panel silme anlarını listeler, seçilen andan öncesine döner, sonucu canlı veritabanıyla karşılaştırır ve yalnızca kaybolan tabloyu geri taşır. Gerçek sunucularda bir kez denendi: 10.000 satırlık deneme tablosu silindi, 11,8 saniyede silinmeden önceki ana dönüldü ve satırların hepsi canlıya geldi. Aynı oturumda 51.000 satırlık yedek 0,42 saniyede geri yüklendi.
+
+**Güvenlik:** Panel yalnızca sunucuların bildirdiği silme anlarını ve tablo adlarını kabul eder. Canlıda var olan tablonun üzerine yazmaz. Kopya önce geçici bir dosyada tamamlanır, yarıda kalırsa canlıya hiç dokunulmaz.
+
+**Sınır:** Silinen tabloya bağlı başka tabloların yabancı anahtarları silmeyle birlikte kalktıysa geri kurulmaz. Yalnızca silinen tablolar bulunur, tek tek silinen satırlar listelenmez.
+
+**Kanıt:** 30 otomatik test. Kod: panel/recovery.py
 
 ## 12. Kaynaklar
 

@@ -7,7 +7,7 @@ kişisel bir sistem ve ağ yönetimi projesi.
 
 > **Durum:** Planlanan kapsam tamamlandı. Ağ, güvenlik ayarları, DNS, HTTPS, CI,
 > izleme, yedekleme, otomatik geri yükleme testi ve arıza deneyleri çalışıyor.
-> v3.0 yedekli giriş sunucusunu ve belirli bir ana dönüşü, v4.0 kontrol panelini ekledi.
+> v3.0 yedekli giriş sunucusunu ve belirli bir ana dönüşü, v4.0 kontrol panelini, v5.0 panelden veri kurtarmayı ekledi.
 
 ![Grafana panosu: üç sunucu açık, son yedek geri yüklenebiliyor, aktif alarm yok](docs/images/grafana-healthy.png)
 
@@ -53,7 +53,7 @@ Yedek dosyasında tek bir bayt bilerek bozulduğunda geri yükleme testi:
 
 ## Kontrol paneli
 
-Sunucuları tarayıcıdan açıp kapatmak ve bağlanmak için küçük bir panel:
+Sunucuları yönetmek ve silinen veriyi kurtarmak için küçük bir yerel panel:
 
 ![Kontrol panelinde iki edge sunucusu açık, sanal IP'ye edge-01 cevap veriyor](docs/images/panel.png)
 
@@ -66,6 +66,22 @@ python3 panel/server.py    # http://localhost:8765
 - Her düğmenin arkasında çalışan komutu yazar.
 - Yalnızca bu bilgisayardan açılır, tanımlı işlemler dışında komut çalıştırmaz.
   İstekler oturum anahtarıyla korunur, başka siteler panele istek gönderemez.
+
+### Silinen tabloyu geri getirmek
+
+Panel, tabloların silindiği anları WAL arşivinden bulur. Bir an seçilince veritabanını
+o andan öncesiyle ayrı bir yerde açar ve canlıyla karşılaştırır:
+
+![Panelde deneme_siparisler tablosu geçmişte 10.000 satır, canlıda yok](docs/images/panel-recovery-before.png)
+
+Kaybolan tablo tek düğmeyle canlıya taşınır ve satırları sayılır:
+
+![Panelde deneme_siparisler tablosunun 10.000 satırı canlıya dönmüş](docs/images/panel-recovery-after.png)
+
+- Canlıda var olan bir tablonun üzerine yazmaz.
+- Kopya tamamlanmadan canlı veritabanına dokunmaz.
+- **Yedeği test et** düğmesi yeni bir yedek alır ve boş bir veritabanına yükler.
+- **Deneme kazası yap** düğmesi, denemek için ayrı bir tablo oluşturup siler.
 
 Panel sunucu oluşturmaz, yalnızca var olanları yönetir. Python'un standart
 kütüphanesi dışında bir şey gerektirmez. Testleri:
@@ -257,10 +273,11 @@ parolası depoda bulunmaz.
 - [x] v3.0: Yedekli giriş sunucusu (Keepalived)
 - [x] v3.0: Veritabanını belirli bir ana döndürmek (WAL arşivleme)
 - [x] v4.0: Kontrol paneli
+- [x] v5.0: Panelden veri kurtarma
 
 ## Gelecek fikirler
 
-Bunlar henüz planlanmadı, v4.0'dan sonra değerlendirilecek.
+Bunlar henüz planlanmadı, v5.0'dan sonra değerlendirilecek.
 
 - **NetBox:** IP ve sunucu envanterini tek yerde tutmak
 - **Loki:** Bütün sunucuların log'larını Grafana'da toplamak
