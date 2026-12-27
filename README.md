@@ -7,9 +7,12 @@
 Dört Linux sunucudan oluşan bir altyapıyı kodla kuran, izleyen ve yedekleyen
 kişisel bir sistem ve ağ yönetimi projesi.
 
-> **Durum:** Planlanan kapsam tamamlandı. Ağ, güvenlik ayarları, DNS, HTTPS, CI,
-> izleme, yedekleme, otomatik geri yükleme testi ve arıza deneyleri çalışıyor.
-> v3.0 yedekli giriş sunucusunu ve belirli bir ana dönüşü, v4.0 kontrol panelini, v5.0 panelden veri kurtarmayı ekledi.
+| Ne olursa?                          | Ölçülen sonuç                                            |
+| ----------------------------------- | -------------------------------------------------------- |
+| Etkin giriş sunucusu aniden kapanır | Yaklaşık 3 saniye kesinti, görevi diğeri devralır        |
+| Bir tablo yanlışlıkla silinir       | Üç denemenin hepsinde 10.000 satırın tamamı kurtarıldı   |
+| Yedeğin tek baytı bozulur           | Günlük geri yükleme testi reddeder, alarm çalar          |
+| Bütün sunucular silinir             | Yalnızca bu depodan 31-35 dakikada yeniden kurulur       |
 
 ![Grafana panosu: üç sunucu açık, son yedek geri yüklenebiliyor, aktif alarm yok](docs/images/grafana-healthy.png)
 
