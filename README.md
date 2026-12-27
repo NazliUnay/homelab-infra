@@ -69,14 +69,26 @@ python3 panel/server.py    # http://localhost:8765
 
 ### Silinen tabloyu geri getirmek
 
-Panel, tabloların silindiği anları WAL arşivinden bulur. Bir an seçilince veritabanını
-o andan öncesiyle ayrı bir yerde açar ve canlıyla karşılaştırır:
+Bir tablo silindiğinde terminale girmeden, üç adımda geri gelir.
 
-![Panelde deneme_siparisler tablosu geçmişte 10.000 satır, canlıda yok](docs/images/panel-recovery-before.png)
+**1. Silme anını bul.** Panel, tabloların silindiği anları WAL arşivinden okur.
 
-Kaybolan tablo tek düğmeyle canlıya taşınır ve satırları sayılır:
+<img src="docs/images/panel-recovery-drop.png" width="700" alt="Panel, 27 Aralık 12:31:37 anındaki silmeyi listeliyor">
 
-![Panelde deneme_siparisler tablosunun 10.000 satırı canlıya dönmüş](docs/images/panel-recovery-after.png)
+⬇️
+
+**2. O andan öncesine dön.** Veritabanı ayrı bir yerde açılır ve canlıyla karşılaştırılır.
+Silinen tablonun 10.000 satırı geçmişte var, canlıda yok.
+
+<img src="docs/images/panel-recovery-before.png" width="700" alt="deneme_siparisler tablosu geçmişte 10.000 satır, canlıda yok">
+
+⬇️
+
+**3. Canlıya geri taşı.** Yalnızca kaybolan tablo taşınır, satırları sayılır.
+
+<img src="docs/images/panel-recovery-after.png" width="700" alt="deneme_siparisler tablosunun 10.000 satırı canlıya dönmüş">
+
+Notlar:
 
 - Canlıda var olan bir tablonun üzerine yazmaz.
 - Kopya tamamlanmadan canlı veritabanına dokunmaz.
