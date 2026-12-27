@@ -1,5 +1,7 @@
 # homelab-infra
 
+**Türkçe** | [English](README.en.md)
+
 [![CI](https://github.com/NazliUnay/homelab-infra/actions/workflows/ci.yml/badge.svg)](https://github.com/NazliUnay/homelab-infra/actions/workflows/ci.yml)
 
 Dört Linux sunucudan oluşan bir altyapıyı kodla kuran, izleyen ve yedekleyen
@@ -236,7 +238,8 @@ Gerekenler: VirtualBox, Vagrant ve Ansible (Windows'ta WSL2 içinde).
 
 1. Ansible için `~/.ssh/homelab` SSH anahtar çiftini oluşturun. Açık anahtar,
    Vagrant'ın çalıştığı sistemde de `~/.ssh/homelab.pub` olarak bulunmalıdır.
-2. Kendi sertifika otoritenizle `app.lab.internal` için bir sertifika üretin.
+2. Kendi sertifika otoritenizle `app.lab.internal` ve `grafana.lab.internal` için bir
+   sertifika üretin.
    Sertifikayı `ansible/roles/web/files/server.crt`, Ansible Vault ile
    şifrelenmiş özel anahtarı `ansible/roles/web/files/server-key.vault` olarak
    kaydedin.
