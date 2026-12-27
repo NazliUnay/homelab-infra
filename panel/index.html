@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>homelab</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='2.5' width='12' height='4.5' rx='1.2' fill='%232c7a6b'/%3E%3Crect x='2' y='9' width='12' height='4.5' rx='1.2' fill='%232c7a6b' opacity='.5'/%3E%3C/svg%3E">
+<style nonce="__NONCE__">
+:root {
+  --page: #f3f5f4; --card: #ffffff; --ink: #17211e; --soft: #586661; --line: #d9dfdc;
+  --teal: #1d6f60; --teal-bg: #e0efeb; --amber: #8a5300; --amber-bg: #fbeed6;
+  --red: #a3302a; --red-bg: #fae5e3; --press: #eceeed;
+  --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #101514; --card: #18201e; --ink: #e6ecea; --soft: #9aa8a3; --line: #2b3633;
+    --teal: #74cbb8; --teal-bg: #17352f; --amber: #edbb6a; --amber-bg: #3a2c12;
+    --red: #f2a19b; --red-bg: #3d1f1d; --press: #222c29;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+main { max-width: 860px; margin: 0 auto; padding: 32px 20px 48px; }
+[hidden] { display: none !important; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 24px; }
+h1 { font-size: 24px; font-weight: 600; letter-spacing: -.01em; margin: 0 auto 0 0; }
+h2 { font-size: 14px; font-weight: 600; color: var(--soft); margin: 28px 0 10px; }
+#memory { color: var(--soft); margin-right: 4px; }
+#memory b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+button, .link, summary { font: inherit; font-size: 14px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 13px; cursor: pointer; text-decoration: none; }
+button:hover, .link:hover, summary:hover { background: var(--press); }
+button.main { background: var(--teal-bg); border-color: transparent; color: var(--teal); font-weight: 600; }
+button.risky { color: var(--red); }
+button:disabled { cursor: progress; color: var(--soft); }
+:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+#entry { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 14px 18px; border-radius: 12px; background: var(--teal-bg); color: var(--teal); }
+#entry.down { background: var(--red-bg); color: var(--red); }
+#entry.idle { background: transparent; color: var(--soft); border: 1px dashed var(--line); padding: 13px 17px; }
+#entry code { font: 600 17px/1.4 var(--mono); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px; }
+.server { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px 18px; }
+.server.holder { border-color: var(--teal); }
+.server h3 { font: 600 17px/1.4 var(--mono); margin: 0; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.state { font-size: 13px; font-weight: 600; padding: 2px 10px; border-radius: 99px; background: var(--press); color: var(--soft); }
+.state.on { background: var(--teal-bg); color: var(--teal); }
+.state.busy { background: var(--amber-bg); color: var(--amber); }
+.facts { color: var(--soft); font-size: 14px; margin: 3px 0 16px; }
+.facts span { display: block; font-family: var(--mono); font-size: 13px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; min-height: 37px; align-items: center; }
+details { position: relative; margin-left: auto; }
+summary { list-style: none; padding: 7px 11px; }
+summary::-webkit-details-marker { display: none; }
+details button { position: absolute; right: 0; top: calc(100% + 6px); white-space: nowrap; z-index: 1; }
+.note { color: var(--soft); font-size: 14px; }
+#message { min-height: 24px; margin: 18px 0 0; }
+#message.bad { color: var(--red); }
+#problem { background: var(--red-bg); color: var(--red); padding: 12px 18px; border-radius: 12px; margin: 0 0 16px; }
+#log { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+#log li { display: flex; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--line); font: 13px/1.5 var(--mono); }
+#log code { font: inherit; overflow-wrap: anywhere; }
+#log time { color: var(--soft); }
+#log .bad code { color: var(--red); }
+dialog { width: min(430px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 14px; padding: 22px; background: var(--card); color: var(--ink); }
+dialog::backdrop { background: rgb(0 0 0 / .45); }
+dialog h2 { font-size: 17px; color: var(--ink); margin: 0 0 8px; }
+dialog p { margin: 0 0 20px; }
+dialog div { display: flex; justify-content: flex-end; gap: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>homelab</h1>
+    <span id="memory"></span>
+    <button id="start-all" type="button">Hepsini aç</button>
+    <button id="stop-all" type="button">Hepsini kapat</button>
+  </header>
+  <p id="problem" role="alert" hidden></p>
+  <div id="entry" class="idle"><code id="vip"></code><span id="holder">Durum okunuyor</span></div>
+  <h2>Giriş sunucuları</h2>
+  <div class="grid" id="edge"></div>
+  <h2>Arka sunucular</h2>
+  <div class="grid" id="back"></div>
+  <p id="message" aria-live="polite"></p>
+  <h2>Arkada çalışan komutlar</h2>
+  <p id="empty" class="note">Bir düğmeye bastığında çalışan komut burada görünür.</p>
+  <ol id="log"></ol>
+</main>
+<dialog id="ask" aria-labelledby="ask-title" aria-describedby="ask-text">
+  <h2 id="ask-title"></h2>
+  <p id="ask-text"></p>
+  <div><button id="no" type="button" autofocus>Vazgeç</button><button id="yes" type="button" class="risky">Yine de yap</button></div>
+</dialog>
+<script nonce="__NONCE__">
+const token = "__TOKEN__";
+const $ = (id) => document.getElementById(id);
+const words = {
+  on: ["Açık", "on"], off: ["Kapalı", ""], starting: ["Açılıyor", "busy"], stopping: ["Kapanıyor", "busy"],
+  missing: ["Kurulmamış", ""], unknown: ["Okunuyor", ""],
+};
+const titles = {
+  start: "açılsın mı?", stop: "kapatılsın mı?", unplug: "fişi çekilsin mi?",
+  "start-all": "Hepsi açılsın mı?", "stop-all": "Hepsi kapatılsın mı?",
+};
+const cards = new Map();
+
+function make(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+function button(label, className, action, name) {
+  const node = make("button", className, label);
+  node.type = "button";
+  node.setAttribute("aria-label", `${name}: ${label}`);
+  node.addEventListener("click", () => act(action, name, node));
+  return node;
+}
+function card(server) {
+  const root = make("section", "server");
+  const top = make("div", "top");
+  const state = make("span", "state");
+  top.append(make("h3", "", server.name), state);
+  const facts = make("p", "facts");
+  facts.append(`${server.role}, ${server.memory} MB`, make("span", "", server.ip));
+  const actions = make("div", "actions");
+  const start = button("Aç", "main", "start", server.name);
+  const connect = button("Bağlan", "main", "connect", server.name);
+  const stop = button("Kapat", "", "stop", server.name);
+  const note = make("span", "note");
+  const more = make("details");
+  const summary = make("summary", "", "···");
+  summary.setAttribute("aria-label", `${server.name}: diğer işlemler`);
+  more.append(summary, button("Fişi çek", "risky", "unplug", server.name));
+  actions.append(start, connect, stop);
+  let grafana;
+  if (server.name === "mon-01") {
+    grafana = make("a", "link", "Grafana");
+    Object.assign(grafana, { href: "https://grafana.lab.internal/", target: "_blank", rel: "noopener" });
+    actions.append(grafana);
+  }
+  actions.append(note, more);
+  root.append(top, facts, actions);
+  $(server.zone).append(root);
+  return { root, state, start, connect, stop, grafana, note, more };
+}
+function draw(data) {
+  $("problem").hidden = !data.error;
+  $("problem").textContent = data.error || "";
+  $("memory").replaceChildren();
+  if (data.memory !== null) {
+    $("memory").append("Boş bellek ", make("b", "", `${(data.memory / 1024).toFixed(1).replace(".", ",")} GB`));
+  }
+  const edges = data.servers.filter((s) => s.zone === "edge");
+  const awake = edges.some((s) => s.state === "on");
+  $("vip").textContent = data.vip;
+  $("entry").className = data.holder ? "" : awake ? "down" : "idle";
+  $("holder").textContent = data.holder ? `Şu an ${data.holder} cevap veriyor`
+    : awake ? "Giriş sunucusu açık ama sayfa cevap vermiyor"
+      : edges.some((s) => s.state === "starting") ? "Giriş sunucusu açılıyor" : "Giriş kapalı, lab adresleri açılmaz";
+  for (const server of data.servers) {
+    if (!cards.has(server.name)) cards.set(server.name, card(server));
+    const c = cards.get(server.name);
+    const [label, tone] = words[server.state];
+    const on = server.state === "on";
+    c.root.classList.toggle("holder", data.holder === server.name);
+    c.state.textContent = label;
+    c.state.className = `state ${tone}`;
+    c.start.hidden = server.state !== "off";
+    c.connect.hidden = c.stop.hidden = !on;
+    if (c.grafana) c.grafana.hidden = !(on && data.holder);
+    c.more.hidden = !["on", "starting", "stopping"].includes(server.state);
+    if (c.more.hidden) c.more.open = false;
+    c.note.textContent = { starting: "Birazdan hazır olur", stopping: "Düzgünce kapanıyor", missing: "vagrant up ile oluştur" }[server.state] || "";
+    c.note.hidden = !c.note.textContent;
+  }
+  $("start-all").hidden = !data.servers.some((s) => s.state === "off");
+  $("stop-all").hidden = !data.servers.some((s) => s.state === "on");
+  $("empty").hidden = data.log.length > 0;
+  $("log").replaceChildren(...data.log.map((entry) => {
+    const item = make("li", entry.ok ? "" : "bad");
+    item.append(make("time", "", entry.time), make("code", "", entry.command));
+    return item;
+  }));
+}
+function say(text, bad = false) {
+  $("message").textContent = text;
+  $("message").className = bad ? "bad" : "";
+}
+function agree(title, text) {
+  $("ask-title").textContent = title;
+  $("ask-text").textContent = text;
+  $("ask").returnValue = "";
+  $("ask").showModal();
+  return new Promise((resolve) => $("ask").addEventListener("close", () => resolve($("ask").returnValue === "yes"), { once: true }));
+}
+async function act(action, name, source) {
+  source.disabled = true;
+  setTimeout(refresh, 150);
+  try {
+    let confirmed = false;
+    for (;;) {
+      const response = await fetch("/api/act", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Panel-Token": token },
+        body: JSON.stringify({ action, name, confirmed }),
+      });
+      const answer = await response.json();
+      if (response.status === 409 && !confirmed) {
+        confirmed = await agree(name ? `${name} ${titles[action]}` : titles[action], answer.confirm);
+        if (!confirmed) return;
+        continue;
+      }
+      say(answer.message || answer.error, !response.ok);
+      break;
+    }
+  } catch {
+    say("Panele ulaşılamadı. Ubuntu penceresinde hâlâ çalışıyor mu?", true);
+  } finally {
+    source.disabled = false;
+    for (const c of cards.values()) c.more.open = false;
+    refresh();
+  }
+}
+let lost = false;
+let reading = false;
+async function refresh() {
+  if (reading) return;
+  reading = true;
+  try {
+    const response = await fetch("/api/state");
+    draw(await response.json());
+    if (lost) location.reload();
+  } catch {
+    lost = true;
+    $("problem").hidden = false;
+    $("problem").textContent = "Panel çalışmıyor. Ubuntu'da python3 panel/server.py ile yeniden başlat.";
+  } finally {
+    reading = false;
+  }
+}
+$("yes").addEventListener("click", () => $("ask").close("yes"));
+$("no").addEventListener("click", () => $("ask").close(""));
+$("start-all").addEventListener("click", (event) => act("start-all", "", event.currentTarget));
+$("stop-all").addEventListener("click", (event) => act("stop-all", "", event.currentTarget));
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

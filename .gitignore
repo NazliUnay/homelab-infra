@@ -9,3 +9,6 @@
 
 # Loglar
 *.log
+
+# Python
+__pycache__/
