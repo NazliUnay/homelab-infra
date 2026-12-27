@@ -8,6 +8,7 @@ run nothing except the actions defined in this file.
 
 import collections
 import concurrent.futures
+import errno
 import http.client
 import http.server
 import json
@@ -20,6 +21,9 @@ import ssl
 import subprocess
 import threading
 import time
+
+from errors import NeedsConfirmation, Refused
+from recovery import Recovery
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PORT = 8765
@@ -104,14 +108,6 @@ def free_memory_mb():
         return None
 
 
-class NeedsConfirmation(Exception):
-    """The action is allowed, but the person has to agree to its effect first."""
-
-
-class Refused(Exception):
-    """The action cannot run now."""
-
-
 class Lab:
     def __init__(self, servers):
         self.servers = servers
@@ -124,6 +120,7 @@ class Lab:
         self.memory = None
         self.error = None
         self.log = collections.deque(maxlen=20)
+        self.recovery = Recovery(self)
 
     # Watching
 
@@ -181,6 +178,7 @@ class Lab:
             time.sleep(3)
 
     def snapshot(self):
+        recovery = self.recovery.snapshot()
         with self.lock:
             # A server that was just switched off cannot be the one answering.
             holder = self.vip if self.states.get(self.vip) in ("on", "stopping") else None
@@ -188,10 +186,13 @@ class Lab:
                 "servers": [{"name": name, "state": self.states[name], **details}
                             for name, details in self.servers.items()],
                 "vip": VIP, "holder": holder, "memory": self.memory,
-                "error": self.error, "log": list(self.log),
+                "error": self.error, "log": list(self.log), "recovery": recovery,
             }
 
     # Acting
+
+    def note(self, command, passed):
+        self.log.appendleft({"time": time.strftime("%H:%M:%S"), "command": command, "ok": passed})
 
     def execute(self, command, shown=None):
         shown = shown or " ".join(["VBoxManage", *command[1:]])
@@ -200,7 +201,7 @@ class Lab:
             failure = None if result.returncode == 0 else (result.stderr.strip().splitlines() or ["hata"])[0]
         except (OSError, subprocess.TimeoutExpired) as error:
             failure = str(error)
-        self.log.appendleft({"time": time.strftime("%H:%M:%S"), "command": shown, "ok": failure is None})
+        self.note(shown, failure is None)
         if failure:
             raise Refused(failure)
 
@@ -239,6 +240,10 @@ class Lab:
             raise NeedsConfirmation(f"Boş bellek {free} GB, rahat çalışmak için en az {wanted} GB gerekiyor. "
                                     "Devam edersen bilgisayar yavaşlayabilir.")
 
+    def check_job(self, names):
+        if self.recovery.running and {"app-01", "mon-01"} & set(names):
+            raise NeedsConfirmation(f"Şu iş sürüyor: {self.recovery.job['title']}. Kapatırsan yarıda kalır.")
+
     def check_last_edge(self, name):
         if self.servers[name]["zone"] != "edge":
             return
@@ -273,6 +278,7 @@ class Lab:
         with self.lock:
             self.require(name, "on")
             if not confirmed:
+                self.check_job([name])
                 self.check_last_edge(name)
             self.mark(name, "stopping")
         self.switch([name], "on", ["controlvm", "acpipowerbutton"])
@@ -284,6 +290,7 @@ class Lab:
             if not names:
                 raise Refused("Kapatılacak açık sunucu yok.")
             if not confirmed:
+                self.check_job(names)
                 raise NeedsConfirmation(f"{len(names)} sunucu düzgünce kapatılacak. Veriler silinmez.")
             for name in names:
                 self.mark(name, "stopping")
@@ -325,6 +332,8 @@ class Lab:
             return whole[action](confirmed)
         if action in single and name in self.servers:
             return single[action](name, confirmed)
+        if action in self.recovery.actions():
+            return self.recovery.actions()[action](name, confirmed)
         raise Refused("Bilinmeyen işlem.")
 
 
@@ -400,8 +409,14 @@ def make_handler(lab, token, port):
 
 def main():
     lab = Lab(read_servers())
-    server = http.server.ThreadingHTTPServer(
-        ("127.0.0.1", PORT), make_handler(lab, secrets.token_urlsafe(32), PORT))
+    try:
+        server = http.server.ThreadingHTTPServer(
+            ("127.0.0.1", PORT), make_handler(lab, secrets.token_urlsafe(32), PORT))
+    except OSError as error:
+        if error.errno != errno.EADDRINUSE:
+            raise
+        raise SystemExit("Panel zaten başka bir pencerede çalışıyor. "
+                         "Kapatmak için: pkill -f panel/server.py") from None
     server.daemon_threads = True
     threading.Thread(target=lab.watch, daemon=True).start()
     print(f"Panel hazır: http://localhost:{PORT}  (durdurmak için Ctrl+C)")

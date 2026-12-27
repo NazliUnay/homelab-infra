@@ -58,6 +58,25 @@ details button { position: absolute; right: 0; top: calc(100% + 6px); white-spac
 #message { min-height: 24px; margin: 18px 0 0; }
 #message.bad { color: var(--red); }
 #problem { background: var(--red-bg); color: var(--red); padding: 12px 18px; border-radius: 12px; margin: 0 0 16px; }
+#recovery { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+select { font: inherit; font-size: 14px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+#job { margin: 14px 0 0; padding: 10px 14px; border-radius: 8px; background: var(--press); }
+#job.busy { background: var(--amber-bg); color: var(--amber); }
+#job.good { background: var(--teal-bg); color: var(--teal); }
+#job.bad { background: var(--red-bg); color: var(--red); }
+#recovery h3 { font-size: 15px; font-weight: 600; margin: 22px 0 6px; }
+#moments { list-style: none; margin: 0; padding: 0; max-height: 264px; overflow: auto; }
+#moments li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+#moments li.chosen time { color: var(--teal); font-weight: 600; }
+.wide { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-size: 13px; font-weight: 600; color: var(--soft); }
+th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); }
+td:first-child { font: 13px/1.5 var(--mono); }
+.count { text-align: right; }
+td:last-child, th:last-child { text-align: right; padding-right: 0; }
+.gone { color: var(--red); font-weight: 600; }
 #log { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 #log li { display: flex; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--line); font: 13px/1.5 var(--mono); }
 #log code { font: inherit; overflow-wrap: anywhere; }
@@ -85,6 +104,31 @@ dialog div { display: flex; justify-content: flex-end; gap: 8px; }
   <h2>Arka sunucular</h2>
   <div class="grid" id="back"></div>
   <p id="message" aria-live="polite"></p>
+  <h2>Veri kurtarma</h2>
+  <section id="recovery">
+    <p id="asleep" class="note" hidden>Kurtarma için app-01 ve mon-01 açık olmalı.</p>
+    <div id="tools">
+      <div class="bar">
+        <button id="find" type="button" class="main">Silinenleri bul</button>
+        <select id="period" aria-label="Aranacak süre"><option value="1">Son 1 saat</option><option value="6">Son 6 saat</option><option value="24">Son 24 saat</option></select>
+        <button id="test-backup" type="button">Yedeği test et</button>
+        <button id="demo" type="button">Deneme kazası yap</button>
+      </div>
+      <p id="job" aria-live="polite" hidden></p>
+      <div id="found" hidden>
+        <h3>Silme anları</h3>
+        <ol id="moments"></ol>
+      </div>
+      <div id="result" hidden>
+        <h3 id="result-title"></h3>
+        <div class="wide"><table>
+          <thead><tr><th>Tablo</th><th class="count">O andaki satır</th><th class="count">Canlıdaki satır</th><th>Durum</th></tr></thead>
+          <tbody id="tables"></tbody>
+        </table></div>
+        <button id="close" type="button">Kurtarma kopyasını kaldır</button>
+      </div>
+    </div>
+  </section>
   <h2>Arkada çalışan komutlar</h2>
   <p id="empty" class="note">Bir düğmeye bastığında çalışan komut burada görünür.</p>
   <ol id="log"></ol>
@@ -103,6 +147,7 @@ const words = {
 };
 const titles = {
   start: "açılsın mı?", stop: "kapatılsın mı?", unplug: "fişi çekilsin mi?",
+  demo: "Deneme kazası yapılsın mı?", "put-back": "canlıya taşınsın mı?",
   "start-all": "Hepsi açılsın mı?", "stop-all": "Hepsi kapatılsın mı?",
 };
 const cards = new Map();
@@ -178,6 +223,7 @@ function draw(data) {
     c.note.textContent = { starting: "Birazdan hazır olur", stopping: "Düzgünce kapanıyor", missing: "vagrant up ile oluştur" }[server.state] || "";
     c.note.hidden = !c.note.textContent;
   }
+  recovery(data.recovery);
   $("start-all").hidden = !data.servers.some((s) => s.state === "off");
   $("stop-all").hidden = !data.servers.some((s) => s.state === "on");
   $("empty").hidden = data.log.length > 0;
@@ -185,6 +231,57 @@ function draw(data) {
     const item = make("li", entry.ok ? "" : "bad");
     item.append(make("time", "", entry.time), make("code", "", entry.command));
     return item;
+  }));
+}
+const local = (moment) => new Date(moment).toLocaleString("tr-TR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const amount = (number) => number.toLocaleString("tr-TR");
+let drawn = "";
+function recovery(data) {
+  const same = JSON.stringify(data);
+  if (same === drawn) return;
+  drawn = same;
+  const busy = Boolean(data.job && data.job.running);
+  $("asleep").hidden = data.ready;
+  $("tools").hidden = !data.ready && !data.job;
+  for (const id of ["find", "test-backup", "demo", "close"]) $(id).disabled = busy || !data.ready;
+  $("job").hidden = !data.job;
+  if (data.job) {
+    $("job").textContent = busy ? `${data.job.title}: ${data.job.text}…` : data.job.text;
+    $("job").className = busy ? "busy" : data.job.ok ? "good" : "bad";
+  }
+  $("found").hidden = !(data.moments && data.moments.length);
+  $("moments").replaceChildren(...(data.moments || []).map((moment) => {
+    const item = make("li", data.recovered && data.recovered.moment === moment.id ? "chosen" : "");
+    const time = make("time", "", local(moment.id));
+    time.dateTime = moment.id;
+    const go = make("button", "", "Bundan öncesine dön");
+    go.type = "button";
+    go.disabled = busy || !data.ready;
+    go.setAttribute("aria-label", `${local(moment.id)} öncesine dön`);
+    go.addEventListener("click", () => act("rewind", moment.id, go));
+    item.append(time, go);
+    return item;
+  }));
+  $("result").hidden = !data.recovered;
+  if (!data.recovered) return;
+  $("result-title").textContent = `${local(data.recovered.moment)} öncesinde veritabanı`;
+  $("tables").replaceChildren(...data.recovered.tables.map((table) => {
+    const row = make("tr");
+    const missing = table.live === null;
+    const last = make("td");
+    if (missing) {
+      const back = make("button", "main", "Canlıya geri taşı");
+      back.type = "button";
+      back.disabled = busy || !data.ready;
+      back.setAttribute("aria-label", `${table.name}: canlıya geri taşı`);
+      back.addEventListener("click", () => act("put-back", table.name, back));
+      last.append(back);
+    } else {
+      last.textContent = "Yerinde";
+    }
+    row.append(make("td", "", table.name.replace(/^public\./, "")), make("td", "count", amount(table.rows)),
+      make("td", `count${missing ? " gone" : ""}`, missing ? "yok" : amount(table.live)), last);
+    return row;
   }));
 }
 function say(text, bad = false) {
@@ -211,17 +308,18 @@ async function act(action, name, source) {
       });
       const answer = await response.json();
       if (response.status === 409 && !confirmed) {
-        confirmed = await agree(name ? `${name} ${titles[action]}` : titles[action], answer.confirm);
+        confirmed = await agree(name ? `${name.replace(/^public\./, "")} ${titles[action]}` : titles[action], answer.confirm);
         if (!confirmed) return;
         continue;
       }
-      say(answer.message || answer.error, !response.ok);
+      say(answer.message ?? answer.error, !response.ok);
       break;
     }
   } catch {
     say("Panele ulaşılamadı. Ubuntu penceresinde hâlâ çalışıyor mu?", true);
   } finally {
     source.disabled = false;
+    drawn = "";
     for (const c of cards.values()) c.more.open = false;
     refresh();
   }
@@ -247,6 +345,8 @@ $("yes").addEventListener("click", () => $("ask").close("yes"));
 $("no").addEventListener("click", () => $("ask").close(""));
 $("start-all").addEventListener("click", (event) => act("start-all", "", event.currentTarget));
 $("stop-all").addEventListener("click", (event) => act("stop-all", "", event.currentTarget));
+for (const id of ["test-backup", "demo", "close"]) $(id).addEventListener("click", (event) => act(id, "", event.currentTarget));
+$("find").addEventListener("click", (event) => act("find", $("period").value, event.currentTarget));
 refresh();
 setInterval(refresh, 2000);
 </script>
