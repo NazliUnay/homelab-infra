@@ -123,7 +123,7 @@ Bu çalışma, modelin öğrenmesi için yeterli metrik birikmediğinden kapsam 
 
 ## 6. İş Paketleri
 
-v2.0 dokuz iş paketinden oluşur, v3.0 ile iki paket daha eklenir. İlk dört paket tamamlandığında tek başına kullanılabilen v1.0 sürümü yayımlanır.
+v2.0 dokuz iş paketinden oluşur, v3.0 iki, v4.0 bir paket daha ekler. İlk dört paket tamamlandığında tek başına kullanılabilen v1.0 sürümü yayımlanır.
 
 | İş paketi | Yapılacak işler | Çıktı ve tamamlanma ölçütü | Durum |
 | --- | --- | --- | --- |
@@ -138,10 +138,11 @@ v2.0 dokuz iş paketinden oluşur, v3.0 ile iki paket daha eklenir. İlk dört p
 | İP9 Raporlama | Proje günlüğü, test sonuçları, ekran görüntüleri | Rapor proje bitiminde eksiksizdir | Tamamlandı |
 | İP10 Yedekli giriş sunucusu | İkinci edge sunucusu, Keepalived, geçiş deneyi | İkinci sunucu ortak IP’yi devralır, kesinti süresi ölçülür | Tamamlandı |
 | İP11 Belirli bir ana dönüş | WAL arşivi, tam kopya, geri dönüş betiği, kurtarma deneyi | Veritabanı seçilen bir ana döndürülür, veri kaybı ölçülür | Tamamlandı |
+| İP12 Kontrol paneli | Sunucuları açıp kapatan ve bağlanan yerel web sayfası | Riskli işlem öncesinde sorar, otomatik testler geçer | Tamamlandı |
 
 ### Sürümler
 
-v1.0 ilk dört paketi, v2.0 dokuz paketi kapsar. İP10 ve İP11 v3.0’a aittir. Yeni paketler tabloya satır eklenerek işlenir.
+v1.0 ilk dört paketi, v2.0 dokuz paketi kapsar. İP10 ve İP11 v3.0’a, İP12 v4.0’a aittir. Yeni paketler tabloya satır eklenerek işlenir.
 
 ## 7. Test ve Başarı Ölçütleri
 
@@ -341,6 +342,16 @@ Her iş paketinde yapılan iş, karşılaşılan sorun ve kanıt olan commit num
 **Yapılanlar:** Dört sunucu silinip yalnızca depodan yeniden kuruldu. DNS sanal IP üzerinden cevap verdi, sanal IP tek sunucuda görüldü, WAL arşivi kendiliğinden akmaya başladı. Yeni sistemde alınan 51.000 satırlık yedek 1,09 saniyede geri yüklendi, imzası doğrulandı.
 
 **Kanıt:** Test edilen kod: b391cf5
+
+### İP12 Kontrol paneli
+
+**Yapılanlar:** Sunucuları tarayıcıdan açan, kapatan ve terminal bağlantısı kuran yerel bir panel yazıldı. Panel sunucu listesini Vagrantfile’dan okur, boş belleği ve sanal IP’ye cevap veren sunucuyu gösterir. Son çalışan edge kapatılmadan veya bellek yetmeden önce sorar. Bu kurallar, çalışma sırasında yaşanan iki olaydan çıktı: iki edge’in yanlışlıkla birlikte kapatılması ve dört sunucuya belleğin yetmemesi.
+
+**Güvenlik:** Panel yalnızca yerel bilgisayarda dinler. Tanımlı işlemler dışında komut çalıştırmaz, başka alan adıyla gelen istekleri reddeder ve her işlemde oturum anahtarı ister.
+
+**Sorun ve çözüm:** VirtualBox bir sunucuyu açarken birkaç saniye bekletiyor, panel bu sırada eski durumu gösteriyordu. İkinci kez basıldığında anlaşılmaz bir hata çıkıyordu. Yeni durum artık komut bitmeden gösteriliyor ve hata nedenini söylüyor.
+
+**Kanıt:** 17 otomatik test. Kod: panel/
 
 ## 12. Kaynaklar
 

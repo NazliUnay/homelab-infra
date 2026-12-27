@@ -7,7 +7,7 @@ kişisel bir sistem ve ağ yönetimi projesi.
 
 > **Durum:** Planlanan kapsam tamamlandı. Ağ, güvenlik ayarları, DNS, HTTPS, CI,
 > izleme, yedekleme, otomatik geri yükleme testi ve arıza deneyleri çalışıyor.
-> v3.0 kapsamında yedekli giriş sunucusu ve belirli bir ana dönüş eklendi.
+> v3.0 yedekli giriş sunucusunu ve belirli bir ana dönüşü, v4.0 kontrol panelini ekledi.
 
 ![Grafana panosu: üç sunucu açık, son yedek geri yüklenebiliyor, aktif alarm yok](docs/images/grafana-healthy.png)
 
@@ -50,6 +50,26 @@ app-01 bilerek kapatıldığında izleme panosu ve alarm:
 Yedek dosyasında tek bir bayt bilerek bozulduğunda geri yükleme testi:
 
 ![Grafana panosunda son yedeğin geri yüklenemediği görülüyor](docs/images/grafana-restore-failed.png)
+
+## Kontrol paneli
+
+Sunucuları tarayıcıdan açıp kapatmak ve bağlanmak için küçük bir panel:
+
+![Kontrol panelinde iki edge sunucusu açık, sanal IP'ye edge-01 cevap veriyor](docs/images/panel.png)
+
+```bash
+python3 panel/server.py    # http://localhost:8765
+```
+
+- Sanal IP'ye hangi sunucunun cevap verdiğini gösterir.
+- Bellek yetmeyecekse veya son çalışan edge kapatılacaksa önce sorar.
+- Her düğmenin arkasında çalışan komutu yazar.
+- Yalnızca bu bilgisayardan açılır, tanımlı işlemler dışında komut çalıştırmaz.
+  İstekler oturum anahtarıyla korunur, başka siteler panele istek gönderemez.
+
+Panel sunucu oluşturmaz, yalnızca var olanları yönetir. Python'un standart
+kütüphanesi dışında bir şey gerektirmez. Testleri:
+`python3 -m unittest discover -s panel`
 
 ## Neler yapılıyor?
 
@@ -208,7 +228,7 @@ ondan sonra çalıştırın. Tam kurulum, Vagrant kutusu önceden indirilmişken
 dakika sürdü. Üç sunuculu v2.0 yaklaşık 24 dakikada kurulmuştu.
 
 Her gönderimde GitHub Actions; `yamllint`, `ansible-lint`, `shellcheck` ve
-sözdizimi denetimini çalıştırır, `gitleaks` ile tüm commit geçmişinde sır arar.
+sözdizimi denetimini ve panelin testlerini çalıştırır, `gitleaks` ile tüm commit geçmişinde sır arar.
 
 Depodaki özel anahtar şifrelidir. Sertifika otoritesinin anahtarı ve Vault
 parolası depoda bulunmaz.
@@ -236,10 +256,11 @@ parolası depoda bulunmaz.
 - [x] Arıza deneyleri ve v2.0
 - [x] v3.0: Yedekli giriş sunucusu (Keepalived)
 - [x] v3.0: Veritabanını belirli bir ana döndürmek (WAL arşivleme)
+- [x] v4.0: Kontrol paneli
 
 ## Gelecek fikirler
 
-Bunlar henüz planlanmadı, v3.0'dan sonra değerlendirilecek.
+Bunlar henüz planlanmadı, v4.0'dan sonra değerlendirilecek.
 
 - **NetBox:** IP ve sunucu envanterini tek yerde tutmak
 - **Loki:** Bütün sunucuların log'larını Grafana'da toplamak
