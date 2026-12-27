@@ -75,9 +75,9 @@ Yedek dosyasında tek bir bayt bilerek bozulduğunda geri yükleme testi:
 
 | Test                                              | Sonuç                            |
 | ------------------------------------------------- | -------------------------------- |
-| Üç sunuculu v2.0'ın silinip sıfırdan kurulması    | Yaklaşık 24 dakika               |
+| Dört sunucunun silinip sıfırdan kurulması         | 31-35 dakika                     |
 | Etkin edge sunucusunun aniden kapanması           | Ortalama 3 saniye kesinti        |
-| Playbook'un tekrar çalıştırılması                 | Üç sunucuda da `changed=0`       |
+| Playbook'un tekrar çalıştırılması                 | Dört sunucuda da `changed=0`     |
 | Parolayla SSH girişi                              | Üç sunucuda da reddedildi        |
 | Üst üste hatalı SSH girişi                        | Kaynak adres engellendi          |
 | edge-01'de açık TCP portları (nmap)               | Yalnızca 22, 53, 80, 443         |
@@ -86,6 +86,7 @@ Yedek dosyasında tek bir bayt bilerek bozulduğunda geri yükleme testi:
 | Sonradan değiştirilen test kaydı                  | İmza doğrulaması reddetti        |
 | 51.000 satırlık yedeğin geri yüklenmesi           | 0,85 saniye, satırlar eşleşti    |
 | Bilerek silinen tablonun kurtarılması             | 10.000 satırın hepsi (3 deneme)  |
+| WAL arşivinin sessizce durması                    | 5 dk 27 sn sonra alarm çaldı     |
 | Tek baytı bozulmuş yedek                          | Test reddetti, alarm çaldı       |
 | DNS bölge aktarımı (AXFR)                         | Reddedildi                       |
 | İmzası bozuk alan adı (dnssec-failed.org)         | DNSSEC denetimi reddetti         |
@@ -203,8 +204,8 @@ Sunucuları silip yeniden kurduysanız eski SSH kimliklerini `ssh-keygen -R <IP>
 ile kaldırın.
 
 Sanal makineler `vagrant up` bitmeden hazır olmaz; `ansible-playbook` komutunu
-ondan sonra çalıştırın. Tam kurulum, Vagrant kutusu önceden indirilmişken yaklaşık
-24 dakika sürdü. Bu süre üç sunuculu v2.0 ile ölçüldü.
+ondan sonra çalıştırın. Tam kurulum, Vagrant kutusu önceden indirilmişken 31-35
+dakika sürdü. Üç sunuculu v2.0 yaklaşık 24 dakikada kurulmuştu.
 
 Her gönderimde GitHub Actions; `yamllint`, `ansible-lint`, `shellcheck` ve
 sözdizimi denetimini çalıştırır, `gitleaks` ile tüm commit geçmişinde sır arar.

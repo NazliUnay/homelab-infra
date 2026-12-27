@@ -145,7 +145,9 @@ v1.0 ilk dört paketi, v2.0 dokuz paketi kapsar. İP10 ve İP11 v3.0’a aittir.
 
 ## 7. Test ve Başarı Ölçütleri
 
-v2.0, aşağıdaki dokuz testin tamamı geçtiğinde başarılı sayılır. Dokuz testin tamamı geçti. Sıfırdan kurulum v1.0 kapsamında 11 dakika 35 saniye, tam kapsamda yaklaşık 24 dakika sürdü.
+v2.0, aşağıdaki dokuz testin tamamı geçtiğinde başarılı sayılır. Dokuz testin tamamı geçti. Sıfırdan kurulum v1.0 kapsamında 11 dakika 35 saniye, v2.0 kapsamında yaklaşık 24 dakika sürdü.
+
+v3.0 için dört sunucu silinip yeniden kuruldu. `vagrant up` yaklaşık 8 dakika, kurulumun tamamı 31-35 dakika sürdü. Bitiş anı kaydedilmediği için süre aralık olarak verildi. Üç sunucu için konan 30 dakikalık hedef, dört sunucuyla aşıldı. Kurulum elle müdahale gerektirmedi, ikinci çalıştırmada dört sunucuda da `changed=0` alındı.
 
 | Test | Yöntem | Hedef | Sonuç |
 | --- | --- | --- | --- |
@@ -198,6 +200,8 @@ Bir tablo bilerek silindi, silme anı WAL’dan bulundu ve tablo canlı veritaba
 | Silmeden tablonun canlıya dönmesine kadar toplam | 64 (51-88) |
 
 Günlük yedekle bu kayıp 24 saate kadar çıkabilirdi. Toplam süre, silmenin hemen fark edildiği durumu gösterir, çünkü kurtarmayı betik başlatır. Gerçekte buna fark etme süresi eklenir.
+
+WAL arşivinin gecikme alarmı da denendi. Arşivi çeken zamanlayıcı sessizce durduruldu, alarm 5 dakika 27 saniye sonra çaldı. Zamanlayıcı açıldıktan 18 saniye sonra alarm kapandı. Bu deneme bir kez yapıldı.
 
 ## 8. Maliyet ve Uygulanabilirlik
 
@@ -328,9 +332,15 @@ Her iş paketinde yapılan iş, karşılaşılan sorun ve kanıt olan commit num
 
 **Sorun ve çözüm:** Mevcut pg\_dump yedeğinin üzerine WAL oynatılamaz, çünkü WAL veritabanı dosyalarındaki değişiklikleri anlatır. Bu nedenle pg\_basebackup ile ayrı bir tam kopya eklendi. Veri değişmediğinde WAL üretilmediği için sakin bir arşiv bozuk olandan ayırt edilemiyordu. 30 saniyede bir yazılan küçük bir işaret ve gecikme alarmı eklendi. İlk denemede silme saati not edilmemişti. Saat WAL’dan bulundu ve bu yöntem pg-find-drops betiğine dönüştürüldü.
 
-**Sınır:** Geri dönüş süresi, son tam kopyadan sonra biriken WAL ile uzar. pg-find-drops silinen dosyaların yolunu gösterir, tablo adını göstermez. Gecikme alarmı bilerek tetiklenerek denenmedi.
+**Sınır:** Geri dönüş süresi, son tam kopyadan sonra biriken WAL ile uzar. pg-find-drops silinen dosyaların yolunu gösterir, tablo adını göstermez.
 
-**Kanıt:** Arşivleme: f6fa21a. Geri dönüş: aa3e6ff. Ölçümler: docs/experiments/recovery.csv
+**Kanıt:** Arşivleme: f6fa21a. Geri dönüş: aa3e6ff. Silme anını bulma: 06b4140. Ölçümler: docs/experiments/recovery.csv
+
+### v3.0 son kontrolü
+
+**Yapılanlar:** Dört sunucu silinip yalnızca depodan yeniden kuruldu. DNS sanal IP üzerinden cevap verdi, sanal IP tek sunucuda görüldü, WAL arşivi kendiliğinden akmaya başladı. Yeni sistemde alınan 51.000 satırlık yedek 1,09 saniyede geri yüklendi, imzası doğrulandı.
+
+**Kanıt:** Test edilen kod: b391cf5
 
 ## 12. Kaynaklar
 
