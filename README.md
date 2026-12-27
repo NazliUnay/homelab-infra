@@ -1,6 +1,6 @@
 # homelab-infra
 
-**Türkçe** | [English](README.en.md)
+<a href="README.md"><img src="docs/images/lang-tr-on.svg" alt="Türkçe" height="28"></a> <a href="README.en.md"><img src="docs/images/lang-en-off.svg" alt="English" height="28"></a>
 
 [![CI](https://github.com/NazliUnay/homelab-infra/actions/workflows/ci.yml/badge.svg)](https://github.com/NazliUnay/homelab-infra/actions/workflows/ci.yml)
 
